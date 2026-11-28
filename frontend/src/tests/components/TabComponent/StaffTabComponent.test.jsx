@@ -269,6 +269,47 @@ describe("StaffTabComponent Tests", () => {
     );
   });
 
+  test.each([
+    [409, "A staff member with that email already exists in this course."],
+    [500, "Error: Request failed with status code 500"],
+  ])(
+    "Adding a staff member that fails with status %i shows an error toast and keeps the modal open",
+    async (status, expectedMessage) => {
+      axiosMock
+        .onGet("/api/coursestaff/course?courseId=7")
+        .reply(200, courseStaffFixtures.threeStaff);
+      axiosMock.onPost("/api/coursestaff/post").reply(status);
+
+      render(
+        <QueryClientProvider client={queryClient}>
+          <StaffTabComponent
+            courseId={7}
+            testIdPrefix={testId}
+            currentUser={currentUserFixtures.instructorUser}
+          />
+        </QueryClientProvider>,
+      );
+
+      fireEvent.click(await screen.findByTestId(`${testId}-post-button`));
+      await screen.findByLabelText("First Name");
+      fireEvent.change(screen.getByLabelText("First Name"), {
+        target: { value: "Chris" },
+      });
+      fireEvent.change(screen.getByLabelText("Last Name"), {
+        target: { value: "Gaucho" },
+      });
+      fireEvent.change(screen.getByLabelText("Email"), {
+        target: { value: "cgaucho@ucsb.edu" },
+      });
+      fireEvent.click(screen.getByTestId("CourseStaffForm-submit"));
+
+      await waitFor(() => expect(mockToastError).toBeCalled());
+      expect(mockToastError).toBeCalledWith(expectedMessage);
+      expect(mockToastError).toHaveBeenCalledTimes(1);
+      expect(mockToast).not.toBeCalled();
+      expect(screen.getByTestId(`${testId}-post-modal`)).toBeInTheDocument();
+    },
+  );
   describe("Search filter works correctly", () => {
     const testId = "InstructorCourseShowPage";
     const rsTestId = "InstructorCourseShowPage-CourseStaffTable";
@@ -693,7 +734,71 @@ describe("StaffTabComponent Tests", () => {
       ).not.toBeInTheDocument();
     });
   });
+  test("CSV upload with duplicates lists the rejected emails and refreshes the staff list", async () => {
+    const queryClientSpecific = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
 
+    axiosMock
+      .onGet("/api/coursestaff/course?courseId=1")
+      .reply(200, courseStaffFixtures.threeStaff);
+    axiosMock.onPost("/api/coursestaff/upload/csv").reply(409, {
+      count: 2,
+      rejected: ["cgaucho@ucsb.edu", "ldelplaya@ucsb.edu"],
+    });
+
+    render(
+      <QueryClientProvider client={queryClientSpecific}>
+        <StaffTabComponent
+          courseId={1}
+          testIdPrefix={testId}
+          currentUser={currentUserFixtures.instructorUser}
+        />
+      </QueryClientProvider>,
+    );
+
+    await screen.findByTestId(`${testId}-CourseStaffTable`);
+    const getCountBefore = axiosMock.history.get.filter(
+      (r) => r.url === "/api/coursestaff/course?courseId=1",
+    ).length;
+
+    fireEvent.click(screen.getByTestId(`${testId}-csv-button`));
+    await screen.findByTestId(`${testId}-csv-modal`);
+
+    const file = new File(["firstName,lastName,email"], "staff.csv", {
+      type: "text/csv",
+    });
+    await userEvent.upload(
+      screen.getByTestId("CourseStaffCSVUploadForm-upload"),
+      file,
+    );
+    await userEvent.click(
+      screen.getByTestId("CourseStaffCSVUploadForm-submit"),
+    );
+
+    await waitFor(() => expect(mockToastError).toBeCalled());
+    expect(mockToastError).toHaveBeenCalledTimes(1);
+    expect(mockToastError).toBeCalledWith(
+      "Added 2 staff member(s). These emails were not added because they are already staff in this course or appear more than once in the file: cgaucho@ucsb.edu, ldelplaya@ucsb.edu",
+    );
+    expect(mockToast).not.toBeCalled();
+
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId(`${testId}-csv-modal`),
+      ).not.toBeInTheDocument(),
+    );
+    await waitFor(() =>
+      expect(
+        axiosMock.history.get.filter(
+          (r) => r.url === "/api/coursestaff/course?courseId=1",
+        ).length,
+      ).toBeGreaterThan(getCountBefore),
+    );
+  });
   test("CSV upload shows error toast on failure", async () => {
     const queryClientSpecific = new QueryClient({
       defaultOptions: {
@@ -801,33 +906,135 @@ describe("StaffTabComponent Tests", () => {
     );
   });
 
-  test("for coming soon tooltip on disabled download CSV button", async () => {
+  test("Download Staff CSV button downloads the staff CSV for the course", async () => {
+    const openSpy = vi.fn();
+    window.open = openSpy;
     render(
       <QueryClientProvider client={queryClient}>
         <StaffTabComponent
-          courseId={1}
+          courseId={7}
           testIdPrefix={testId}
           currentUser={currentUserFixtures.instructorUser}
         />
       </QueryClientProvider>,
     );
 
-    // Wait for table to render
+    const downloadCsvButton = await screen.findByTestId(
+      `${testId}-download-csv-button`,
+    );
+    expect(downloadCsvButton).toHaveTextContent("Download Staff CSV");
+    expect(downloadCsvButton).toBeEnabled();
+    expect(downloadCsvButton).toHaveClass("w-100");
+    expect(screen.queryByText("Coming Soon")).not.toBeInTheDocument();
+
+    fireEvent.click(downloadCsvButton);
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(openSpy).toHaveBeenCalledWith("/api/csv/staff?courseId=7", "_blank");
+  });
+
+  test("Download Staff CSV has a help icon that opens the CSV help page", async () => {
+    const openSpy = vi.fn();
+    window.open = openSpy;
+    render(
+      <QueryClientProvider client={queryClient}>
+        <StaffTabComponent
+          courseId={7}
+          testIdPrefix={testId}
+          currentUser={currentUserFixtures.instructorUser}
+        />
+      </QueryClientProvider>,
+    );
+
+    const downloadCsvButton = await screen.findByTestId(
+      `${testId}-download-csv-button`,
+    );
+    // room for the icon at the right end of the button
+    expect(downloadCsvButton).toHaveClass("w-100 pe-5");
+    expect(downloadCsvButton.parentElement).toHaveClass(
+      "d-flex align-items-center position-relative",
+    );
+
+    const infoIcon = screen.getByTestId(`${testId}-download-csv-info-icon`);
+    expect(infoIcon).toHaveStyle({
+      position: "absolute",
+      top: "50%",
+      transform: "translateY(-50%)",
+      color: "#fff",
+      cursor: "pointer",
+      userSelect: "none",
+    });
+    expect(infoIcon.style.right).toBe("0.75rem");
+    expect(infoIcon.style.fontSize).toBe("0.9rem");
+
+    fireEvent.click(infoIcon);
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(openSpy).toHaveBeenCalledWith(
+      "/help/csv#staff-information",
+      "_blank",
+    );
+  });
+
+  test("the Download Staff CSV help icon has a tooltip", async () => {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <StaffTabComponent
+          courseId={7}
+          testIdPrefix={testId}
+          currentUser={currentUserFixtures.instructorUser}
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.mouseOver(
+      await screen.findByTestId(`${testId}-download-csv-info-icon`),
+    );
+    const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip).toHaveAttribute("id", "csv-download-help-tooltip");
+    // the button is at the right edge of the page, so the tooltip is on the left
+    expect(tooltip).toHaveClass("bs-tooltip-start");
+    expect(tooltip).toHaveTextContent(
+      "Staff CSV Download Format Help (same format as upload)",
+    );
+  });
+
+  test("the Upload Staff CSV help icon has a tooltip", async () => {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <StaffTabComponent
+          courseId={7}
+          testIdPrefix={testId}
+          currentUser={currentUserFixtures.instructorUser}
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.mouseOver(await screen.findByTestId(`${testId}-csv-info-icon`));
+    const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip).toHaveAttribute("id", "csv-help-tooltip");
+    expect(tooltip).toHaveClass("bs-tooltip-end");
+    expect(tooltip).toHaveTextContent("Staff CSV Upload Format Help");
+  });
+
+  test("Download Staff CSV button is only shown to instructors", async () => {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <StaffTabComponent
+          courseId={7}
+          testIdPrefix={testId}
+          currentUser={currentUserFixtures.instructorUser}
+          isInstructor={false}
+        />
+      </QueryClientProvider>,
+    );
+
     await waitFor(() => {
       expect(
         screen.getByTestId(`${testId}-CourseStaffTable`),
       ).toBeInTheDocument();
     });
-
-    // Download CSV button (no testId, but can find by text)
-    const downloadCsvButton = screen.getByText("Download Staff CSV");
-    expect(downloadCsvButton).toBeDisabled();
-    expect(downloadCsvButton).toHaveStyle("pointerEvents: none");
-    fireEvent.mouseOver(downloadCsvButton);
-
-    await waitFor(() => {
-      expect(screen.getByText("Coming Soon")).toBeInTheDocument();
-    });
+    expect(
+      screen.queryByTestId(`${testId}-download-csv-button`),
+    ).not.toBeInTheDocument();
   });
 
   test("Create Staff Member Modals closes on close button", async () => {
