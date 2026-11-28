@@ -1,6 +1,7 @@
 import { apiCurrentUserFixtures } from "fixtures/currentUserFixtures";
 import { systemInfoFixtures } from "fixtures/systemInfoFixtures";
 import { http, HttpResponse } from "msw";
+import MockDate from "mockdate";
 
 import {
   withRouter,
@@ -17,7 +18,7 @@ import { jobsByCourseFixtures } from "fixtures/jobsByCourseFixtures";
 import { sectionsFixtures } from "fixtures/sectionsFixtures";
 import { dokkuAccountTranslationsFixtures } from "fixtures/dokkuAccountTranslationsFixtures";
 import { newAssignmentsFixtures } from "fixtures/newAssignmentsFixtures";
-import { apiKeysFixtures } from "fixtures/apiKeysFixtures";
+import { apiKeysFixtures, apiKeysFixturesNow } from "fixtures/apiKeysFixtures";
 
 export default {
   title: "pages/Instructor/InstructorCourseShowPage",
@@ -417,6 +418,12 @@ export const ExampleCourseWithApiKeysTab = Template.bind({});
 ExampleCourseWithApiKeysTab.args = {
   suppressMemoryRouter: true,
 };
+// The API Keys tab warns about keys that expire soon, counting from the
+// current date. Freeze the date so that the story looks the same every day.
+ExampleCourseWithApiKeysTab.beforeEach = () => {
+  MockDate.set(apiKeysFixturesNow);
+  return () => MockDate.reset();
+};
 ExampleCourseWithApiKeysTab.parameters = {
   msw: {
     handlers: [
@@ -494,6 +501,41 @@ ExampleCourseWithEduDoraTab.parameters = {
             DOKKU_MANAGER: false,
             ENABLE_API_KEYS: false,
             ENABLE_EDUDORA: true,
+          },
+          { status: 200 },
+        );
+      }),
+    ],
+  },
+};
+
+export const ExampleCourseWithCATMETab = Template.bind({});
+ExampleCourseWithCATMETab.args = {
+  suppressMemoryRouter: true,
+};
+ExampleCourseWithCATMETab.parameters = {
+  msw: {
+    handlers: [
+      ...basicHandlers,
+      http.get("/api/rosterStudents/course/7", () => {
+        return HttpResponse.json(rosterStudents, {
+          status: 200,
+        });
+      }),
+      http.get("/api/coursestaff/course", () => {
+        return HttpResponse.json([], { status: 200 });
+      }),
+      http.get("/api/jobs/course", () => {
+        return HttpResponse.json([], { status: 200 });
+      }),
+      http.get("/api/course/options", () => {
+        return HttpResponse.json(
+          {
+            ENABLE_CANVAS: false,
+            TRANSLATE_SECTIONS: false,
+            DOKKU_MANAGER: false,
+            ENABLE_API_KEYS: false,
+            ENABLE_CATME: true,
           },
           { status: 200 },
         );

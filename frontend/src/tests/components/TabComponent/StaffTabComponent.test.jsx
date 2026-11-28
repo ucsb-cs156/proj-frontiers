@@ -269,6 +269,47 @@ describe("StaffTabComponent Tests", () => {
     );
   });
 
+  test.each([
+    [409, "A staff member with that email already exists in this course."],
+    [500, "Error: Request failed with status code 500"],
+  ])(
+    "Adding a staff member that fails with status %i shows an error toast and keeps the modal open",
+    async (status, expectedMessage) => {
+      axiosMock
+        .onGet("/api/coursestaff/course?courseId=7")
+        .reply(200, courseStaffFixtures.threeStaff);
+      axiosMock.onPost("/api/coursestaff/post").reply(status);
+
+      render(
+        <QueryClientProvider client={queryClient}>
+          <StaffTabComponent
+            courseId={7}
+            testIdPrefix={testId}
+            currentUser={currentUserFixtures.instructorUser}
+          />
+        </QueryClientProvider>,
+      );
+
+      fireEvent.click(await screen.findByTestId(`${testId}-post-button`));
+      await screen.findByLabelText("First Name");
+      fireEvent.change(screen.getByLabelText("First Name"), {
+        target: { value: "Chris" },
+      });
+      fireEvent.change(screen.getByLabelText("Last Name"), {
+        target: { value: "Gaucho" },
+      });
+      fireEvent.change(screen.getByLabelText("Email"), {
+        target: { value: "cgaucho@ucsb.edu" },
+      });
+      fireEvent.click(screen.getByTestId("CourseStaffForm-submit"));
+
+      await waitFor(() => expect(mockToastError).toBeCalled());
+      expect(mockToastError).toBeCalledWith(expectedMessage);
+      expect(mockToastError).toHaveBeenCalledTimes(1);
+      expect(mockToast).not.toBeCalled();
+      expect(screen.getByTestId(`${testId}-post-modal`)).toBeInTheDocument();
+    },
+  );
   describe("Search filter works correctly", () => {
     const testId = "InstructorCourseShowPage";
     const rsTestId = "InstructorCourseShowPage-CourseStaffTable";
@@ -693,7 +734,71 @@ describe("StaffTabComponent Tests", () => {
       ).not.toBeInTheDocument();
     });
   });
+  test("CSV upload with duplicates lists the rejected emails and refreshes the staff list", async () => {
+    const queryClientSpecific = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
 
+    axiosMock
+      .onGet("/api/coursestaff/course?courseId=1")
+      .reply(200, courseStaffFixtures.threeStaff);
+    axiosMock.onPost("/api/coursestaff/upload/csv").reply(409, {
+      count: 2,
+      rejected: ["cgaucho@ucsb.edu", "ldelplaya@ucsb.edu"],
+    });
+
+    render(
+      <QueryClientProvider client={queryClientSpecific}>
+        <StaffTabComponent
+          courseId={1}
+          testIdPrefix={testId}
+          currentUser={currentUserFixtures.instructorUser}
+        />
+      </QueryClientProvider>,
+    );
+
+    await screen.findByTestId(`${testId}-CourseStaffTable`);
+    const getCountBefore = axiosMock.history.get.filter(
+      (r) => r.url === "/api/coursestaff/course?courseId=1",
+    ).length;
+
+    fireEvent.click(screen.getByTestId(`${testId}-csv-button`));
+    await screen.findByTestId(`${testId}-csv-modal`);
+
+    const file = new File(["firstName,lastName,email"], "staff.csv", {
+      type: "text/csv",
+    });
+    await userEvent.upload(
+      screen.getByTestId("CourseStaffCSVUploadForm-upload"),
+      file,
+    );
+    await userEvent.click(
+      screen.getByTestId("CourseStaffCSVUploadForm-submit"),
+    );
+
+    await waitFor(() => expect(mockToastError).toBeCalled());
+    expect(mockToastError).toHaveBeenCalledTimes(1);
+    expect(mockToastError).toBeCalledWith(
+      "Added 2 staff member(s). These emails were not added because they are already staff in this course or appear more than once in the file: cgaucho@ucsb.edu, ldelplaya@ucsb.edu",
+    );
+    expect(mockToast).not.toBeCalled();
+
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId(`${testId}-csv-modal`),
+      ).not.toBeInTheDocument(),
+    );
+    await waitFor(() =>
+      expect(
+        axiosMock.history.get.filter(
+          (r) => r.url === "/api/coursestaff/course?courseId=1",
+        ).length,
+      ).toBeGreaterThan(getCountBefore),
+    );
+  });
   test("CSV upload shows error toast on failure", async () => {
     const queryClientSpecific = new QueryClient({
       defaultOptions: {
