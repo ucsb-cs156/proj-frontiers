@@ -1,4 +1,10 @@
-
+{% comment %}
+  The index page of every project repository's GitHub Pages site.  This is the
+  only copy: workflows 01 and 04 of ucsb-cs156/workflows publish this folder
+  (docs-index) to the gh-pages branch of the repository that calls them, so a
+  change here reaches every site the next time workflow 01 runs there.
+  125-test-docs-index-page.yml renders the page and checks its tables.
+{% endcomment %}
 <!-- markdownlint-disable MD033 MD041 -->
 <!-- disabling MD033 allows inline html -->
 <!-- disabling MD041 allows starting with something other than an H1 -->
@@ -13,7 +19,7 @@ tbody tr:nth-child(even) {background-color: #f2f2f2;}
 </style>
 
 * Source Repo: <https://github.com/{{site.repo}}>
-  * gh-pages: <https://github.com/{{site.repo}}/tree/gh-pages>
+  * gh-pages branch: <https://github.com/{{site.repo}}/tree/gh-pages>
 * Github Actions: <https://github.com/{{site.repo}}/actions>
 
 ## Documentation
@@ -76,11 +82,12 @@ tbody tr:nth-child(even) {background-color: #f2f2f2;}
 {% assign build_pages = site.static_files | where: "name", "build.html" | map: "path" | join: "|" %}
 {% assign published_reports = "|" | append: index_pages | append: "|" | append: mutation_pages | append: "|" | append: build_pages | append: "|" %}
 
-In these tables, **unchanged** means that the pull request does not touch that
-part of the code, so no report was made for it; the link goes to the report for
-the main branch. **N/A** (not available) means that a report is expected but has not
-been published: the workflow may still be running, or it may have failed. (For
-the Storybook links it can also mean that no story is affected by the pull request.)
+In these tables, a hyphen (**-**) means that the pull request does not touch that
+part of the code, so no new report was generated for it; the report for the main
+branch, in the tables above, still applies. **N/A** (not available) means that a
+report is expected but has not been published: the workflow may still be running,
+or it may have failed. (For the Storybook links it can also mean that no story is
+affected by the pull request.) Hovering over such a cell shows the same explanation.
 
 ### Documentation for PRs
 
@@ -106,9 +113,9 @@ the Storybook links it can also mean that no story is affected by the pull reque
 <td><a href="{{pr.url}}">PR {{pr.number}}</a></td>
 <td>{{pr.headRefName}}</td>
 <td>{{pr.author.login}}</td>
-<td>{% include report-cell.html pr=pr file="javadoc/index.html" href="javadoc" label="javadoc" main="javadoc" part="backend" touched=pr.backend %}</td>
-<td>{% include report-cell.html pr=pr file="chromatic/index.html" href="chromatic" label="chromatic sb" main="chromatic" part="frontend" touched=pr.frontend %}</td>
-<td>{% include report-cell.html pr=pr file="chromatic/build.html" href="chromatic/build.html" label="build info" main="chromatic/build.html" part="frontend" touched=pr.frontend %}</td>
+{% include report-cell.html pr=pr file="javadoc/index.html" href="javadoc" label="javadoc" part="backend" touched=pr.backend %}
+{% include report-cell.html pr=pr file="chromatic/index.html" href="chromatic" label="chromatic sb" part="frontend" touched=pr.frontend %}
+{% include report-cell.html pr=pr file="chromatic/build.html" href="chromatic/build.html" label="build info" part="frontend" touched=pr.frontend %}
 </tr>
 {% endfor %}
 </tbody>
@@ -140,11 +147,11 @@ the Storybook links it can also mean that no story is affected by the pull reque
 <td><a href="{{pr.url}}">PR {{pr.number}}</a></td>
 <td>{{pr.headRefName}}</td>
 <td>{{pr.author.login}}</td>
-<td>{% include report-cell.html pr=pr file="jacoco/index.html" href="jacoco" label="jacoco" main="jacoco" part="backend" touched=pr.backend %}</td>
-<td>{% include report-cell.html pr=pr file="pitest/index.html" href="pitest" label="pitest" main="pitest" part="backend" touched=pr.backend %}</td>
-<td>{% include report-cell.html pr=pr file="coverage/index.html" href="coverage" label="coverage" main="coverage" part="frontend" touched=pr.frontend %}</td>
-<td>{% include report-cell.html pr=pr file="stryker/mutation.html" href="stryker/mutation.html" label="stryker" main="stryker/mutation.html" part="frontend source code (frontend/src)" touched=pr.frontendSrc %}</td>
-<td>{% include report-cell.html pr=pr file="storybook-coverage/index.html" href="storybook-coverage" label="Storybook Coverage" main="storybook-coverage" part="frontend source code (frontend/src)" touched=pr.frontendSrc %}</td>
+{% include report-cell.html pr=pr file="jacoco/index.html" href="jacoco" label="jacoco" part="backend" touched=pr.backend %}
+{% include report-cell.html pr=pr file="pitest/index.html" href="pitest" label="pitest" part="backend" touched=pr.backend %}
+{% include report-cell.html pr=pr file="coverage/index.html" href="coverage" label="coverage" part="frontend" touched=pr.frontend %}
+{% include report-cell.html pr=pr file="stryker/mutation.html" href="stryker/mutation.html" label="stryker" part="frontend source code (frontend/src)" touched=pr.frontendSrc %}
+{% include report-cell.html pr=pr file="storybook-coverage/index.html" href="storybook-coverage" label="Storybook Coverage" part="frontend source code (frontend/src)" touched=pr.frontendSrc %}
 </tr>
 {% endfor %}
 </tbody>
