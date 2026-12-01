@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DokkuAdminEmails.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">frontiers</a> &gt; <a href="index.source.html" class="el_package">edu.ucsb.cs156.frontiers.enums</a> &gt; <span class="el_source">DokkuAdminEmails.java</span></div><h1>DokkuAdminEmails.java</h1><pre class="source lang-java linenums">package edu.ucsb.cs156.frontiers.enums;
+
+import java.util.Optional;
+
+/**
+ * The choice of whose emails belong in the {@code ADMIN_EMAILS} config variable of a team's dokku
+ * app. Stored and serialized to JSON by enum name; the label is what is shown to people, and what
+ * is written to CSV downloads.
+ *
+ * &lt;p&gt;The values are in the order in which they are shown, from the fewest people to the most.
+ *
+ * &lt;p&gt;Each value says which groups of people it stands for. The emails themselves are worked out
+ * from those groups by {@code DokkuAdminEmailsController}.
+ */
+<span class="fc" id="L15">public enum DokkuAdminEmails {</span>
+  /** No users. Shown as {@code None}. */
+<span class="fc" id="L17">  NONE(&quot;None&quot;, false, false, false),</span>
+  /** All staff for the course. Shown as {@code Staff}. */
+<span class="fc" id="L19">  STAFF(&quot;Staff&quot;, true, false, false),</span>
+  /** All members of the team and all staff for the course. Shown as {@code Team+Staff}. */
+<span class="fc" id="L21">  TEAM_AND_STAFF(&quot;Team+Staff&quot;, true, true, false),</span>
+  /** All staff and students in the entire course. Shown as {@code All}. */
+<span class="fc" id="L23">  ALL(&quot;All&quot;, true, true, true);</span>
+
+  private final String label;
+  private final boolean staff;
+  private final boolean team;
+  private final boolean allStudents;
+
+<span class="fc" id="L30">  DokkuAdminEmails(String label, boolean staff, boolean team, boolean allStudents) {</span>
+<span class="fc" id="L31">    this.label = label;</span>
+<span class="fc" id="L32">    this.staff = staff;</span>
+<span class="fc" id="L33">    this.team = team;</span>
+<span class="fc" id="L34">    this.allStudents = allStudents;</span>
+<span class="fc" id="L35">  }</span>
+
+  /**
+   * Whether the staff of the course are among the people this value stands for.
+   *
+   * @return true if the staff are included
+   */
+  public boolean includesStaff() {
+<span class="fc" id="L43">    return staff;</span>
+  }
+
+  /**
+   * Whether the members of the app's team are among the people this value stands for.
+   *
+   * @return true if the members of the team are included
+   */
+  public boolean includesTeam() {
+<span class="fc" id="L52">    return team;</span>
+  }
+
+  /**
+   * Whether every student of the course is among the people this value stands for.
+   *
+   * @return true if all students of the course are included
+   */
+  public boolean includesAllStudents() {
+<span class="fc" id="L61">    return allStudents;</span>
+  }
+
+  /**
+   * The human readable form of this value, e.g. {@code Team+Staff}.
+   *
+   * @return the label
+   */
+  public String getLabel() {
+<span class="fc" id="L70">    return label;</span>
+  }
+
+  /**
+   * Parses text such as a CSV cell. Either the label ({@code Team+Staff}) or the enum name ({@code
+   * TEAM_AND_STAFF}) is accepted, ignoring case and surrounding whitespace.
+   *
+   * @param text the text to parse (may be null)
+   * @return the matching value, or empty if the text is null or matches no value
+   */
+  public static Optional&lt;DokkuAdminEmails&gt; fromText(String text) {
+<span class="fc bfc" id="L81" title="All 2 branches covered.">    if (text == null) {</span>
+<span class="fc" id="L82">      return Optional.empty();</span>
+    }
+<span class="fc" id="L84">    String stripped = text.strip();</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">    for (DokkuAdminEmails value : values()) {</span>
+<span class="fc bfc" id="L86" title="All 4 branches covered.">      if (value.label.equalsIgnoreCase(stripped) || value.name().equalsIgnoreCase(stripped)) {</span>
+<span class="fc" id="L87">        return Optional.of(value);</span>
+      }
+    }
+<span class="fc" id="L90">    return Optional.empty();</span>
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>
