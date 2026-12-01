@@ -6,6 +6,8 @@ import { toast } from "react-toastify";
 import { useBackend, useBackendMutation } from "main/utils/useBackend";
 import DokkuAccountTranslationsForm from "main/components/Dokku/DokkuAccountTranslationsForm";
 import DokkuAccountTranslationsTable from "main/components/Dokku/DokkuAccountTranslationsTable";
+import DokkuTeamAppsCard from "main/components/Dokku/DokkuTeamAppsCard";
+import DokkuTeamHostsCard from "main/components/Dokku/DokkuTeamHostsCard";
 import DokkuUsersListHeaderForm from "main/components/Dokku/DokkuUsersListHeaderForm";
 import {
   dokkuTranslationsQueryKey,
@@ -182,6 +184,9 @@ export default function DokkuTabComponent({ courseId, testIdPrefix }) {
           />
         </Card.Body>
       </Card>
+
+      <DokkuTeamHostsCard courseId={courseId} testIdPrefix={testIdPrefix} />
+      <DokkuTeamAppsCard courseId={courseId} testIdPrefix={testIdPrefix} />
     </div>
   );
 }
