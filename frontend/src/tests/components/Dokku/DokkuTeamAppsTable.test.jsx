@@ -105,6 +105,7 @@ describe("DokkuTeamAppsTable tests", () => {
       ]),
     ).toEqual([
       ["NONE", "None"],
+      ["STAFF", "Staff"],
       ["TEAM_AND_STAFF", "Team+Staff"],
       ["ALL", "All"],
     ]);

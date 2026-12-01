@@ -85,13 +85,13 @@ describe("DokkuTeamAppsCard tests", () => {
     ).toHaveTextContent(
       "Each row is a dokku app that belongs to a team; a team can have any number of " +
         "apps. ADMIN_EMAILS records whose emails belong in the app's ADMIN_EMAILS config " +
-        "variable: None, Team+Staff, or All. Choosing a value in the table saves it at once.",
+        "variable: None, Staff, Team+Staff, or All. Choosing a value in the table saves it at once.",
     );
     expect(
       screen.getByTestId(`${testId}-dokku-team-apps-csv-text`),
     ).toHaveTextContent(
       "Upload CSV adds or updates apps from a CSV file whose first line is " +
-        "team,app,admin_emails, where admin_emails is None, Team+Staff or All. Apps " +
+        "team,app,admin_emails, where admin_emails is None, Staff, Team+Staff or All. Apps " +
         "that are not in the file are left as they are. Download CSV gives this table " +
         "in the same format.",
     );
@@ -409,7 +409,7 @@ describe("DokkuTeamAppsCard tests", () => {
       ),
     ).toEqual([
       "Row 3: team s26-99 not found",
-      'Row 4: admin_emails "Everyone" is not one of None, Team+Staff, All',
+      'Row 4: admin_emails "Everyone" is not one of None, Staff, Team+Staff, All',
     ]);
   });
 
