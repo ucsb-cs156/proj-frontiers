@@ -30,6 +30,22 @@ public class DokkuAdminEmailsTests {
   }
 
   @Test
+  public void each_value_stands_for_its_groups_of_people() {
+    // {staff, the members of the app's team, every student of the course}
+    assertGroups(DokkuAdminEmails.NONE, false, false, false);
+    assertGroups(DokkuAdminEmails.STAFF, true, false, false);
+    assertGroups(DokkuAdminEmails.TEAM_AND_STAFF, true, true, false);
+    assertGroups(DokkuAdminEmails.ALL, true, true, true);
+  }
+
+  private static void assertGroups(
+      DokkuAdminEmails value, boolean staff, boolean team, boolean allStudents) {
+    assertEquals(staff, value.includesStaff(), value + " staff");
+    assertEquals(team, value.includesTeam(), value + " team");
+    assertEquals(allStudents, value.includesAllStudents(), value + " all students");
+  }
+
+  @Test
   public void fromText_accepts_labels() {
     assertEquals(Optional.of(DokkuAdminEmails.NONE), DokkuAdminEmails.fromText("None"));
     assertEquals(Optional.of(DokkuAdminEmails.STAFF), DokkuAdminEmails.fromText("Staff"));

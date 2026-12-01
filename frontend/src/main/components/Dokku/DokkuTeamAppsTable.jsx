@@ -8,6 +8,7 @@ import DokkuTeamAppsForm from "main/components/Dokku/DokkuTeamAppsForm";
 import { useBackendMutation } from "main/utils/useBackend";
 import {
   DOKKU_ADMIN_EMAILS_OPTIONS,
+  dokkuAdminEmailsQueryKey,
   dokkuTeamAppsQueryKey,
   onDokkuTeamAppMutationError,
 } from "main/utils/dokkuUtils";
@@ -31,6 +32,9 @@ export default function DokkuTeamAppsTable({
   const [deleteTeamApp, setDeleteTeamApp] = useState(null);
 
   const queryKey = dokkuTeamAppsQueryKey(courseId);
+  // The Set ADMIN_EMAILS card lists these apps too, so it is told to load its
+  // list again whenever an app is changed or deleted here.
+  const queryKeysToRefresh = [queryKey, dokkuAdminEmailsQueryKey(courseId)];
 
   const teamAppToAxiosParamsPut = (teamApp) => ({
     url: "/api/dokku/teamapps",
@@ -71,20 +75,20 @@ export default function DokkuTeamAppsTable({
   const editMutation = useBackendMutation(
     teamAppToAxiosParamsPut,
     { onSuccess: onEditSuccess, onError: onDokkuTeamAppMutationError },
-    [queryKey],
+    queryKeysToRefresh,
   );
 
   // Choosing a value in a row's ADMIN_EMAILS dropdown saves it right away
   const adminEmailsMutation = useBackendMutation(
     teamAppToAxiosParamsPut,
     { onSuccess: onAdminEmailsSuccess, onError: onDokkuTeamAppMutationError },
-    [queryKey],
+    queryKeysToRefresh,
   );
 
   const deleteMutation = useBackendMutation(
     teamAppToAxiosParamsDelete,
     { onSuccess: onDeleteSuccess },
-    [queryKey],
+    queryKeysToRefresh,
   );
 
   const openEditModal = (teamApp) => {

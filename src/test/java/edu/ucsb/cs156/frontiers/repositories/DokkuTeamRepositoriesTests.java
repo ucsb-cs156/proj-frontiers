@@ -93,6 +93,13 @@ public class DokkuTeamRepositoriesTests {
         .toList();
   }
 
+  /** For each app of the course: its name, the dokku host of its team, and its full app host. */
+  private List<String> hostsOfApps(Long courseId) {
+    return dokkuTeamAppRepository.findByTeamCourseIdOrderByTeamNameAscAppNameAsc(courseId).stream()
+        .map(a -> a.getAppName() + " " + a.getDokkuHost() + " " + a.getFullAppHost())
+        .toList();
+  }
+
   private List<String> hostsOf(Long courseId) {
     return dokkuTeamHostRepository.findByTeamCourseId(courseId).stream()
         .map(h -> h.getTeam().getName() + "/" + h.getHost())
@@ -140,6 +147,67 @@ public class DokkuTeamRepositoriesTests {
     assertEquals(
         Optional.empty(),
         dokkuTeamAppRepository.findByTeamIdAndAppName(team2.getId(), "proj-courses"));
+  }
+
+  @Test
+  public void an_app_is_loaded_with_the_dokku_host_of_its_team() {
+    // team1 has a dokku host, and team2 has none
+    assertEquals(
+        List.of(
+            "proj-courses dokku-01.cs.ucsb.edu proj-courses.dokku-01.cs.ucsb.edu",
+            "proj-courses-qa dokku-01.cs.ucsb.edu proj-courses-qa.dokku-01.cs.ucsb.edu",
+            "proj-dining null null"),
+        hostsOfApps(course.getId()));
+    // the app of the same name in the other course gets the host of its own team
+    assertEquals(
+        List.of("proj-courses dokku-09.cs.ucsb.edu proj-courses.dokku-09.cs.ucsb.edu"),
+        hostsOfApps(otherCourse.getId()));
+
+    DokkuTeamApp byId =
+        dokkuTeamAppRepository
+            .findByTeamIdAndAppName(team1.getId(), "proj-courses-qa")
+            .orElseThrow();
+    assertEquals("proj-courses-qa.dokku-01.cs.ucsb.edu", byId.getFullAppHost());
+  }
+
+  @Test
+  public void the_dokku_host_of_an_app_follows_the_host_of_its_team() {
+    DokkuTeamHost host = dokkuTeamHostRepository.findByTeamId(team1.getId()).orElseThrow();
+    host.setHost("dokku-07.cs.ucsb.edu");
+    dokkuTeamHostRepository.save(host);
+    dokkuTeamHostRepository.save(
+        host(teamRepository.findById(team2.getId()).orElseThrow(), "dokku-02.cs.ucsb.edu"));
+    flushAndClear();
+
+    assertEquals(
+        List.of(
+            "proj-courses dokku-07.cs.ucsb.edu proj-courses.dokku-07.cs.ucsb.edu",
+            "proj-courses-qa dokku-07.cs.ucsb.edu proj-courses-qa.dokku-07.cs.ucsb.edu",
+            "proj-dining dokku-02.cs.ucsb.edu proj-dining.dokku-02.cs.ucsb.edu"),
+        hostsOfApps(course.getId()));
+
+    dokkuTeamHostRepository.delete(
+        dokkuTeamHostRepository.findByTeamId(team1.getId()).orElseThrow());
+    flushAndClear();
+
+    assertEquals(
+        List.of(
+            "proj-courses null null",
+            "proj-courses-qa null null",
+            "proj-dining dokku-02.cs.ucsb.edu proj-dining.dokku-02.cs.ucsb.edu"),
+        hostsOfApps(course.getId()));
+  }
+
+  @Test
+  public void saving_an_app_does_not_write_its_dokku_host() {
+    // the host is read from the team's row; a value that is set on the app is not stored
+    DokkuTeamApp app =
+        dokkuTeamAppRepository.findByTeamIdAndAppName(team2.getId(), "proj-dining").orElseThrow();
+    app.setDokkuHost("made-up.example.org");
+    dokkuTeamAppRepository.save(app);
+    flushAndClear();
+
+    assertEquals("proj-dining null null", hostsOfApps(course.getId()).get(2));
   }
 
   @Test

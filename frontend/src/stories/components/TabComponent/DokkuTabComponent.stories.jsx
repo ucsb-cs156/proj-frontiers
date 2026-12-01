@@ -1,6 +1,7 @@
 import React from "react";
 import DokkuTabComponent from "main/components/TabComponent/DokkuTabComponent";
 import { dokkuAccountTranslationsFixtures } from "fixtures/dokkuAccountTranslationsFixtures";
+import { dokkuAdminEmailsFixtures } from "fixtures/dokkuAdminEmailsFixtures";
 import { dokkuTeamAppsFixtures } from "fixtures/dokkuTeamAppsFixtures";
 import { dokkuTeamHostsFixtures } from "fixtures/dokkuTeamHostsFixtures";
 import { http, HttpResponse } from "msw";
@@ -98,6 +99,9 @@ Empty.parameters = {
     http.get("/api/dokku/teamapps", () => {
       return HttpResponse.json([], { status: 200 });
     }),
+    http.get("/api/dokku/adminemails", () => {
+      return HttpResponse.json([], { status: 200 });
+    }),
     ...mutationHandlers,
   ],
 };
@@ -125,6 +129,11 @@ ThreeTranslations.parameters = {
     }),
     http.get("/api/dokku/teamapps", () => {
       return HttpResponse.json(dokkuTeamAppsFixtures.threeTeamApps, {
+        status: 200,
+      });
+    }),
+    http.get("/api/dokku/adminemails", () => {
+      return HttpResponse.json(dokkuAdminEmailsFixtures.fourApps, {
         status: 200,
       });
     }),

@@ -17,6 +17,7 @@ import { showOrganizationAgeWarning } from "fixtures/courseWarningFixtures";
 import { jobsByCourseFixtures } from "fixtures/jobsByCourseFixtures";
 import { sectionsFixtures } from "fixtures/sectionsFixtures";
 import { dokkuAccountTranslationsFixtures } from "fixtures/dokkuAccountTranslationsFixtures";
+import { dokkuAdminEmailsFixtures } from "fixtures/dokkuAdminEmailsFixtures";
 import { dokkuTeamAppsFixtures } from "fixtures/dokkuTeamAppsFixtures";
 import { dokkuTeamHostsFixtures } from "fixtures/dokkuTeamHostsFixtures";
 import { newAssignmentsFixtures } from "fixtures/newAssignmentsFixtures";
@@ -394,6 +395,11 @@ ExampleCourseWithDokkuTab.parameters = {
       }),
       http.get("/api/dokku/teamapps", () => {
         return HttpResponse.json(dokkuTeamAppsFixtures.threeTeamApps, {
+          status: 200,
+        });
+      }),
+      http.get("/api/dokku/adminemails", () => {
+        return HttpResponse.json(dokkuAdminEmailsFixtures.fourApps, {
           status: 200,
         });
       }),
