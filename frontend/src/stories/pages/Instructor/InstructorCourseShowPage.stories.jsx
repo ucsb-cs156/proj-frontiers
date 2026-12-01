@@ -17,6 +17,8 @@ import { showOrganizationAgeWarning } from "fixtures/courseWarningFixtures";
 import { jobsByCourseFixtures } from "fixtures/jobsByCourseFixtures";
 import { sectionsFixtures } from "fixtures/sectionsFixtures";
 import { dokkuAccountTranslationsFixtures } from "fixtures/dokkuAccountTranslationsFixtures";
+import { dokkuTeamAppsFixtures } from "fixtures/dokkuTeamAppsFixtures";
+import { dokkuTeamHostsFixtures } from "fixtures/dokkuTeamHostsFixtures";
 import { newAssignmentsFixtures } from "fixtures/newAssignmentsFixtures";
 import { apiKeysFixtures, apiKeysFixturesNow } from "fixtures/apiKeysFixtures";
 
@@ -382,6 +384,41 @@ ExampleCourseWithDokkuTab.parameters = {
       }),
       http.get("/api/dokku/users_list_header", () => {
         return HttpResponse.text("eci,dokku-00\neci,dokku-01", {
+          status: 200,
+        });
+      }),
+      http.get("/api/dokku/hosts", () => {
+        return HttpResponse.json(dokkuTeamHostsFixtures.threeTeams, {
+          status: 200,
+        });
+      }),
+      http.get("/api/dokku/teamapps", () => {
+        return HttpResponse.json(dokkuTeamAppsFixtures.threeTeamApps, {
+          status: 200,
+        });
+      }),
+      http.put("/api/dokku/hosts", async ({ request }) => {
+        const body = await request.text();
+        window.alert(
+          `Would have made HTTP request: ${request.method} ${request.url} with body:\n${body}`,
+        );
+        return HttpResponse.json(dokkuTeamHostsFixtures.threeTeams, {
+          status: 200,
+        });
+      }),
+      http.all("/api/dokku/teamapps", ({ request }) => {
+        window.alert(
+          `Would have made HTTP request: ${request.method} ${request.url}`,
+        );
+        return HttpResponse.json(dokkuTeamAppsFixtures.oneTeamApp[0], {
+          status: 200,
+        });
+      }),
+      http.post("/api/dokku/teamapps/upload/csv", ({ request }) => {
+        window.alert(
+          `Would have made HTTP request: ${request.method} ${request.url}`,
+        );
+        return HttpResponse.json(dokkuTeamAppsFixtures.uploadAllAccepted, {
           status: 200,
         });
       }),

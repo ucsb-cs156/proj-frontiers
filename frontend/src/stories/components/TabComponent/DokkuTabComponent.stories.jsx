@@ -1,6 +1,8 @@
 import React from "react";
 import DokkuTabComponent from "main/components/TabComponent/DokkuTabComponent";
 import { dokkuAccountTranslationsFixtures } from "fixtures/dokkuAccountTranslationsFixtures";
+import { dokkuTeamAppsFixtures } from "fixtures/dokkuTeamAppsFixtures";
+import { dokkuTeamHostsFixtures } from "fixtures/dokkuTeamHostsFixtures";
 import { http, HttpResponse } from "msw";
 
 export default {
@@ -44,6 +46,37 @@ const mutationHandlers = [
     window.alert("Invoked DELETE with URL: " + request.url);
     return HttpResponse.json({}, { status: 200 });
   }),
+  http.put("/api/dokku/hosts", async ({ request }) => {
+    const body = await request.text();
+    window.alert(
+      "Invoked PUT with URL: " + request.url + " and body:\n" + body,
+    );
+    return HttpResponse.json(dokkuTeamHostsFixtures.threeTeams, {
+      status: 200,
+    });
+  }),
+  http.post("/api/dokku/teamapps", ({ request }) => {
+    window.alert("Invoked POST with URL: " + request.url);
+    return HttpResponse.json(dokkuTeamAppsFixtures.oneTeamApp[0], {
+      status: 200,
+    });
+  }),
+  http.put("/api/dokku/teamapps", ({ request }) => {
+    window.alert("Invoked PUT with URL: " + request.url);
+    return HttpResponse.json(dokkuTeamAppsFixtures.oneTeamApp[0], {
+      status: 200,
+    });
+  }),
+  http.delete("/api/dokku/teamapps", ({ request }) => {
+    window.alert("Invoked DELETE with URL: " + request.url);
+    return HttpResponse.json({}, { status: 200 });
+  }),
+  http.post("/api/dokku/teamapps/upload/csv", ({ request }) => {
+    window.alert("Invoked POST with URL: " + request.url);
+    return HttpResponse.json(dokkuTeamAppsFixtures.uploadSomeRejected, {
+      status: 200,
+    });
+  }),
 ];
 
 export const Empty = Template.bind({});
@@ -58,6 +91,12 @@ Empty.parameters = {
     }),
     http.get("/api/dokku/users_list_header", () => {
       return HttpResponse.text("", { status: 200 });
+    }),
+    http.get("/api/dokku/hosts", () => {
+      return HttpResponse.json([], { status: 200 });
+    }),
+    http.get("/api/dokku/teamapps", () => {
+      return HttpResponse.json([], { status: 200 });
     }),
     ...mutationHandlers,
   ],
@@ -78,6 +117,16 @@ ThreeTranslations.parameters = {
     }),
     http.get("/api/dokku/users_list_header", () => {
       return HttpResponse.text("eci,dokku-00\neci,dokku-01", { status: 200 });
+    }),
+    http.get("/api/dokku/hosts", () => {
+      return HttpResponse.json(dokkuTeamHostsFixtures.threeTeams, {
+        status: 200,
+      });
+    }),
+    http.get("/api/dokku/teamapps", () => {
+      return HttpResponse.json(dokkuTeamAppsFixtures.threeTeamApps, {
+        status: 200,
+      });
     }),
     ...mutationHandlers,
   ],
