@@ -79,7 +79,22 @@ describe("DokkuTeamAppsCard tests", () => {
     expect(
       screen.getByTestId(`${testId}-dokku-team-apps-card`),
     ).toHaveTextContent("Set Dokku Team Apps");
-    expect(screen.getByText("Set Dokku Team Apps")).toHaveClass("card-header");
+    expect(
+      screen.getByTestId(`${testId}-dokku-team-apps-card`),
+    ).toHaveAttribute("class", "mt-3 card");
+    expect(
+      screen.getByRole("heading", { level: 5, name: "Set Dokku Team Apps" }),
+    ).toHaveClass("card-header");
+    // the card can be closed by clicking its header, and opened again
+    const toggle = screen.getByRole("button", { name: "Set Dokku Team Apps" });
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.getByTestId(`${testId}-dokku-team-apps-text`),
+    ).not.toBeVisible();
+    fireEvent.click(toggle);
+    expect(screen.getByTestId(`${testId}-dokku-team-apps-text`)).toBeVisible();
     expect(
       screen.getByTestId(`${testId}-dokku-team-apps-text`),
     ).toHaveTextContent(

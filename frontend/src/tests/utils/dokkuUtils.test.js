@@ -3,6 +3,9 @@ import { toast } from "react-toastify";
 import {
   DOKKU_ADMIN_EMAILS_OPTIONS,
   DOKKU_APP_NAME_PATTERN,
+  DOKKU_SCRIPT_SAFE_EMAIL_PATTERN,
+  dokkuAdminEmailsQueryKey,
+  dokkuAdminEmailsScript,
   dokkuErrorMessage,
   dokkuTeamAppsCsvUrl,
   dokkuTeamAppsQueryKey,
@@ -10,9 +13,11 @@ import {
   dokkuTranslationsQueryKey,
   dokkuUsersListHeaderQueryKey,
   dokkuUsersListUrl,
+  matchDokkuAppHosts,
   onDokkuTeamAppMutationError,
   onDokkuTranslationMutationError,
 } from "main/utils/dokkuUtils";
+import { dokkuAdminEmailsFixtures } from "fixtures/dokkuAdminEmailsFixtures";
 
 vi.mock("react-toastify", async (importOriginal) => {
   const mockToast = vi.fn();
@@ -181,5 +186,188 @@ describe("dokkuUtils tests", () => {
     onDokkuTeamAppMutationError(new Error("Network Error"));
     expect(toast).toHaveBeenCalledWith("Error: Network Error");
     expect(toast).toHaveBeenCalledTimes(1);
+  });
+
+  test("dokkuAdminEmailsQueryKey includes the course id", () => {
+    expect(dokkuAdminEmailsQueryKey(7)).toBe(
+      "/api/dokku/adminemails?courseId=7",
+    );
+    expect(dokkuAdminEmailsQueryKey("12")).toBe(
+      "/api/dokku/adminemails?courseId=12",
+    );
+  });
+
+  describe("matchDokkuAppHosts", () => {
+    const apps = dokkuAdminEmailsFixtures.fourApps;
+    const hostsOf = (result) => result.matches.map((app) => app.fullAppHost);
+
+    test("an empty expression matches every app that has a full app host", () => {
+      const result = matchDokkuAppHosts(apps, "");
+      expect(hostsOf(result)).toEqual([
+        "proj-courses.dokku-01.cs.ucsb.edu",
+        "proj-courses-qa.dokku-01.cs.ucsb.edu",
+        "proj-dining.dokku-02.cs.ucsb.edu",
+      ]);
+      expect(result.error).toBeNull();
+      // the matches are the apps themselves, not copies of their names
+      expect(result.matches[0]).toBe(apps[0]);
+    });
+
+    test("an expression matches anywhere in the host unless it is anchored", () => {
+      expect(hostsOf(matchDokkuAppHosts(apps, "courses"))).toEqual([
+        "proj-courses.dokku-01.cs.ucsb.edu",
+        "proj-courses-qa.dokku-01.cs.ucsb.edu",
+      ]);
+      expect(hostsOf(matchDokkuAppHosts(apps, "dokku-02"))).toEqual([
+        "proj-dining.dokku-02.cs.ucsb.edu",
+      ]);
+      expect(hostsOf(matchDokkuAppHosts(apps, "^proj-courses\\."))).toEqual([
+        "proj-courses.dokku-01.cs.ucsb.edu",
+      ]);
+      expect(hostsOf(matchDokkuAppHosts(apps, "-qa\\.dokku-\\d+"))).toEqual([
+        "proj-courses-qa.dokku-01.cs.ucsb.edu",
+      ]);
+      expect(hostsOf(matchDokkuAppHosts(apps, "^courses"))).toEqual([]);
+      expect(matchDokkuAppHosts(apps, "^courses").error).toBeNull();
+    });
+
+    test("an expression is case sensitive", () => {
+      expect(hostsOf(matchDokkuAppHosts(apps, "PROJ"))).toEqual([]);
+    });
+
+    test("an app whose team has no dokku host never matches", () => {
+      expect(hostsOf(matchDokkuAppHosts(apps, "happycows"))).toEqual([]);
+      expect(hostsOf(matchDokkuAppHosts(apps, "null"))).toEqual([]);
+      // "null" would match, if a missing host were turned into text
+      expect(
+        hostsOf(
+          matchDokkuAppHosts(
+            [{ fullAppHost: null }, { fullAppHost: undefined }],
+            "",
+          ),
+        ),
+      ).toEqual([]);
+    });
+
+    test("an expression that is not valid gives its error and no matches", () => {
+      const result = matchDokkuAppHosts(apps, "proj-(courses");
+      expect(result.matches).toEqual([]);
+      expect(result.error).toBe(
+        "Invalid regular expression: /proj-(courses/: Unterminated group",
+      );
+      expect(matchDokkuAppHosts(apps, "[a-").error).toMatch(
+        /^Invalid regular expression: /,
+      );
+    });
+
+    test("no apps, no matches", () => {
+      expect(matchDokkuAppHosts([], "proj")).toEqual({
+        matches: [],
+        error: null,
+      });
+    });
+  });
+
+  test("DOKKU_SCRIPT_SAFE_EMAIL_PATTERN accepts ordinary emails", () => {
+    const emails = [
+      "cgaucho@ucsb.edu",
+      "Chris.Gaucho@UCSB.EDU",
+      "c_gaucho-2+dokku%x@cs.ucsb.edu",
+      "a@b",
+      "A@B",
+      "7@7",
+      ".@.",
+      "_@-",
+      "%@a",
+      "+@a",
+      "-@a",
+      "ab@cd",
+    ];
+    expect(
+      emails.filter((email) => DOKKU_SCRIPT_SAFE_EMAIL_PATTERN.test(email)),
+    ).toEqual(emails);
+  });
+
+  test("DOKKU_SCRIPT_SAFE_EMAIL_PATTERN rejects what is not safe in a command", () => {
+    const emails = [
+      "",
+      "cgaucho",
+      "@ucsb.edu",
+      "cgaucho@",
+      "o'brien@ucsb.edu",
+      "two words@ucsb.edu",
+      "cgaucho@ucsb.edu; rm -rf /",
+      "$(whoami)@ucsb.edu",
+      "cgaucho@ucsb.edu\nssh evil",
+      " cgaucho@ucsb.edu",
+      "cgaucho@ucsb.edu ",
+      "a@b@c",
+      "cgaucho@ucsb_edu",
+      "cgaucho@ucsb+edu",
+      "cgaucho@ucsb%edu",
+      '"cgaucho"@ucsb.edu',
+      "c`id`@ucsb.edu",
+      "c|d@ucsb.edu",
+      "c&d@ucsb.edu",
+      "c>d@ucsb.edu",
+      "c*@ucsb.edu",
+      "c\\d@ucsb.edu",
+    ];
+    expect(
+      emails.filter((email) => DOKKU_SCRIPT_SAFE_EMAIL_PATTERN.test(email)),
+    ).toEqual([]);
+  });
+
+  describe("dokkuAdminEmailsScript", () => {
+    const apps = dokkuAdminEmailsFixtures.fourApps.slice(0, 3);
+
+    test("writes one command per app, ending in --no-restart", () => {
+      expect(dokkuAdminEmailsScript(apps, false)).toEqual({
+        script:
+          "ssh dokku-01.cs.ucsb.edu dokku config:set proj-courses ADMIN_EMAILS=staff1@ucsb.edu,staff2@ucsb.edu,student1@ucsb.edu,student2@ucsb.edu --no-restart\n" +
+          "ssh dokku-01.cs.ucsb.edu dokku config:set proj-courses-qa ADMIN_EMAILS=staff1@ucsb.edu,staff2@ucsb.edu,student1@ucsb.edu,student2@ucsb.edu,student3@ucsb.edu --no-restart\n" +
+          "ssh dokku-02.cs.ucsb.edu dokku config:set proj-dining ADMIN_EMAILS= --no-restart",
+        skipped: [],
+      });
+    });
+
+    test("with build, the commands do not end in --no-restart, or in a space", () => {
+      expect(dokkuAdminEmailsScript(apps, true)).toEqual({
+        script:
+          "ssh dokku-01.cs.ucsb.edu dokku config:set proj-courses ADMIN_EMAILS=staff1@ucsb.edu,staff2@ucsb.edu,student1@ucsb.edu,student2@ucsb.edu\n" +
+          "ssh dokku-01.cs.ucsb.edu dokku config:set proj-courses-qa ADMIN_EMAILS=staff1@ucsb.edu,staff2@ucsb.edu,student1@ucsb.edu,student2@ucsb.edu,student3@ucsb.edu\n" +
+          "ssh dokku-02.cs.ucsb.edu dokku config:set proj-dining ADMIN_EMAILS=",
+        skipped: [],
+      });
+    });
+
+    test("leaves out, and reports, emails that are not safe in a command", () => {
+      expect(
+        dokkuAdminEmailsScript(
+          dokkuAdminEmailsFixtures.oneAppWithUnsafeEmails,
+          false,
+        ),
+      ).toEqual({
+        script:
+          "ssh dokku-04.cs.ucsb.edu dokku config:set proj-frontiers ADMIN_EMAILS=staff1@ucsb.edu --no-restart",
+        skipped: [
+          {
+            fullAppHost: "proj-frontiers.dokku-04.cs.ucsb.edu",
+            email: "o'brien@ucsb.edu",
+          },
+          {
+            fullAppHost: "proj-frontiers.dokku-04.cs.ucsb.edu",
+            email: "two words@ucsb.edu",
+          },
+        ],
+      });
+    });
+
+    test("no apps, an empty script", () => {
+      expect(dokkuAdminEmailsScript([], false)).toEqual({
+        script: "",
+        skipped: [],
+      });
+    });
   });
 });

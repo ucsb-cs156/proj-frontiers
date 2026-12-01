@@ -33,6 +33,7 @@ const headerGetHistory = () =>
 const headerFormId = "DokkuUsersListHeaderForm";
 const hostsUrl = "/api/dokku/hosts";
 const teamAppsUrl = "/api/dokku/teamapps";
+const adminEmailsUrl = "/api/dokku/adminemails";
 const getHistory = (url) =>
   axiosMock.history.get.filter((request) => request.url === url);
 
@@ -52,6 +53,7 @@ describe("DokkuTabComponent tests", () => {
     axiosMock.onGet(headerUrl).reply(200, "");
     axiosMock.onGet(hostsUrl).reply(200, []);
     axiosMock.onGet(teamAppsUrl).reply(200, []);
+    axiosMock.onGet(adminEmailsUrl).reply(200, []);
   });
 
   test("renders the download card, the translations card and the table from the backend", async () => {
@@ -69,10 +71,11 @@ describe("DokkuTabComponent tests", () => {
       screen.getByTestId(`${testId}-dokku-download-button`),
     ).toHaveTextContent("Download dokku_users_list.csv");
     expect(
-      screen.getByText("Dokku Account Translations", {
-        selector: ".card-header",
+      screen.getByRole("heading", {
+        level: 5,
+        name: "Dokku Account Translations",
       }),
-    ).toBeInTheDocument();
+    ).toHaveClass("card-header");
     expect(
       screen.getByTestId(`${testId}-dokku-download-text`),
     ).toHaveTextContent(
@@ -461,7 +464,7 @@ describe("DokkuTabComponent tests", () => {
     expect(getHistory(teamAppsUrl)[0].params).toEqual({ courseId: 7 });
   });
 
-  test("the cards are in order: users list, translations, header, hosts, team apps", async () => {
+  test("the cards are in order: users list, translations, header, hosts, team apps, admin emails", async () => {
     axiosMock.onGet(translationsUrl).reply(200, []);
 
     renderTab();
@@ -477,7 +480,73 @@ describe("DokkuTabComponent tests", () => {
       "Dokku Users List Header",
       "Set Dokku Hosts",
       "Set Dokku Team Apps",
+      "Set ADMIN_EMAILS",
     ]);
     await waitFor(() => expect(getHistory(teamAppsUrl).length).toBe(1));
+    await waitFor(() => expect(getHistory(adminEmailsUrl).length).toBe(1));
+    expect(getHistory(adminEmailsUrl)[0].params).toEqual({ courseId: 7 });
+  });
+
+  test("each card can be closed and opened again by clicking its header", async () => {
+    axiosMock.onGet(translationsUrl).reply(200, []);
+
+    renderTab();
+
+    // every card starts out open, with a button in its header
+    for (const title of [
+      "Dokku Users List",
+      "Dokku Account Translations",
+      "Dokku Users List Header",
+      "Set Dokku Hosts",
+      "Set Dokku Team Apps",
+      "Set ADMIN_EMAILS",
+    ]) {
+      expect(screen.getByRole("button", { name: title })).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      );
+    }
+    const usersListCard = screen.getByTestId(`${testId}-dokku-users-list-card`);
+    const translationsCard = screen.getByTestId(
+      `${testId}-dokku-translations-card`,
+    );
+    const headerCard = screen.getByTestId(`${testId}-dokku-header-card`);
+    expect(usersListCard).toHaveAttribute("class", "mb-3 card");
+    expect(translationsCard).toHaveAttribute("class", "card");
+    expect(headerCard).toHaveAttribute("class", "mt-3 card");
+
+    const download = screen.getByTestId(`${testId}-dokku-download-button`);
+    const create = screen.getByTestId(
+      `${testId}-create-dokku-translation-button`,
+    );
+    const headerText = screen.getByTestId(`${testId}-dokku-header-text`);
+    expect(usersListCard).toContainElement(download);
+    expect(translationsCard).toContainElement(create);
+    expect(headerCard).toContainElement(headerText);
+    expect(download).toBeVisible();
+    expect(create).toBeVisible();
+    expect(headerText).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Dokku Users List" }));
+
+    expect(download).not.toBeVisible();
+    expect(create).toBeVisible();
+    expect(headerText).toBeVisible();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dokku Account Translations" }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dokku Users List Header" }),
+    );
+
+    expect(create).not.toBeVisible();
+    expect(headerText).not.toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Dokku Users List" }));
+
+    expect(download).toBeVisible();
+    expect(create).not.toBeVisible();
+    await waitFor(() => expect(getHistory(adminEmailsUrl).length).toBe(1));
   });
 });

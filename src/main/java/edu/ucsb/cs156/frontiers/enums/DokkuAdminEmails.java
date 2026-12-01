@@ -9,23 +9,56 @@ import java.util.Optional;
  *
  * <p>The values are in the order in which they are shown, from the fewest people to the most.
  *
- * <p>This only records the choice. Nothing in this application yet works out the emails that a
- * choice stands for; scripts that set {@code ADMIN_EMAILS} on each app are to follow.
+ * <p>Each value says which groups of people it stands for. The emails themselves are worked out
+ * from those groups by {@code DokkuAdminEmailsController}.
  */
 public enum DokkuAdminEmails {
   /** No users. Shown as {@code None}. */
-  NONE("None"),
+  NONE("None", false, false, false),
   /** All staff for the course. Shown as {@code Staff}. */
-  STAFF("Staff"),
+  STAFF("Staff", true, false, false),
   /** All members of the team and all staff for the course. Shown as {@code Team+Staff}. */
-  TEAM_AND_STAFF("Team+Staff"),
+  TEAM_AND_STAFF("Team+Staff", true, true, false),
   /** All staff and students in the entire course. Shown as {@code All}. */
-  ALL("All");
+  ALL("All", true, true, true);
 
   private final String label;
+  private final boolean staff;
+  private final boolean team;
+  private final boolean allStudents;
 
-  DokkuAdminEmails(String label) {
+  DokkuAdminEmails(String label, boolean staff, boolean team, boolean allStudents) {
     this.label = label;
+    this.staff = staff;
+    this.team = team;
+    this.allStudents = allStudents;
+  }
+
+  /**
+   * Whether the staff of the course are among the people this value stands for.
+   *
+   * @return true if the staff are included
+   */
+  public boolean includesStaff() {
+    return staff;
+  }
+
+  /**
+   * Whether the members of the app's team are among the people this value stands for.
+   *
+   * @return true if the members of the team are included
+   */
+  public boolean includesTeam() {
+    return team;
+  }
+
+  /**
+   * Whether every student of the course is among the people this value stands for.
+   *
+   * @return true if all students of the course are included
+   */
+  public boolean includesAllStudents() {
+    return allStudents;
   }
 
   /**

@@ -3,11 +3,13 @@ import { Button, Card, Col, Row } from "react-bootstrap";
 import Modal from "react-bootstrap/Modal";
 import { toast } from "react-toastify";
 
+import CollapsibleCard from "main/components/Common/CollapsibleCard";
 import { useBackend, useBackendMutation } from "main/utils/useBackend";
 import DokkuTeamAppsCSVUploadForm from "main/components/Dokku/DokkuTeamAppsCSVUploadForm";
 import DokkuTeamAppsForm from "main/components/Dokku/DokkuTeamAppsForm";
 import DokkuTeamAppsTable from "main/components/Dokku/DokkuTeamAppsTable";
 import {
+  dokkuAdminEmailsQueryKey,
   dokkuTeamAppsCsvUrl,
   dokkuTeamAppsQueryKey,
   dokkuTeamHostsQueryKey,
@@ -26,6 +28,9 @@ export default function DokkuTeamAppsCard({
   const [showCsvResultModal, setShowCsvResultModal] = useState(false);
 
   const queryKey = dokkuTeamAppsQueryKey(courseId);
+  // The Set ADMIN_EMAILS card lists these apps too, so it is told to load its
+  // list again whenever an app is created or uploaded here.
+  const queryKeysToRefresh = [queryKey, dokkuAdminEmailsQueryKey(courseId)];
 
   const { data: teamApps } = useBackend(
     [queryKey],
@@ -69,7 +74,7 @@ export default function DokkuTeamAppsCard({
   const createMutation = useBackendMutation(
     objectToAxiosParamsPost,
     { onSuccess: onCreateSuccess, onError: onDokkuTeamAppMutationError },
-    [queryKey],
+    queryKeysToRefresh,
   );
 
   const handleCreateSubmit = (teamApp) => {
@@ -109,7 +114,7 @@ export default function DokkuTeamAppsCard({
   const csvMutation = useBackendMutation(
     objectToAxiosParamsCsv,
     { onSuccess: onCsvSuccess, onError: onCsvError },
-    [queryKey],
+    queryKeysToRefresh,
   );
 
   const handleCsvSubmit = (formData) => {
@@ -117,7 +122,11 @@ export default function DokkuTeamAppsCard({
   };
 
   return (
-    <Card className="mt-3" data-testid={`${testIdPrefix}-dokku-team-apps-card`}>
+    <CollapsibleCard
+      title="Set Dokku Team Apps"
+      className="mt-3"
+      testId={`${testIdPrefix}-dokku-team-apps-card`}
+    >
       <Modal
         show={showCreateModal}
         onHide={() => setShowCreateModal(false)}
@@ -173,59 +182,56 @@ export default function DokkuTeamAppsCard({
         </Modal.Body>
       </Modal>
 
-      <Card.Header as="h5">Set Dokku Team Apps</Card.Header>
-      <Card.Body>
-        <Card.Text data-testid={`${testIdPrefix}-dokku-team-apps-text`}>
-          Each row is a dokku app that belongs to a team; a team can have any
-          number of apps. ADMIN_EMAILS records whose emails belong in the
-          app&apos;s <code>ADMIN_EMAILS</code> config variable: None, Staff,
-          Team+Staff, or All. Choosing a value in the table saves it at once.
-        </Card.Text>
-        <Card.Text data-testid={`${testIdPrefix}-dokku-team-apps-csv-text`}>
-          Upload CSV adds or updates apps from a CSV file whose first line is{" "}
-          <code>team,app,admin_emails</code>, where <code>admin_emails</code> is{" "}
-          <code>None</code>, <code>Staff</code>, <code>Team+Staff</code> or{" "}
-          <code>All</code>. Apps that are not in the file are left as they are.
-          Download CSV gives this table in the same format.
-        </Card.Text>
-        <Row sm={4} className="g-3 mb-3">
-          <Col>
-            <Button
-              onClick={() => setShowCreateModal(true)}
-              data-testid={`${testIdPrefix}-create-dokku-team-app-button`}
-              className="w-100"
-            >
-              Create Team App
-            </Button>
-          </Col>
-          <Col>
-            <Button
-              onClick={() => setShowCsvModal(true)}
-              data-testid={`${testIdPrefix}-dokku-team-apps-csv-upload-button`}
-              className="w-100"
-            >
-              Upload CSV
-            </Button>
-          </Col>
-          <Col>
-            <Button
-              onClick={downloadCsv}
-              data-testid={`${testIdPrefix}-dokku-team-apps-csv-download-button`}
-              className="w-100"
-            >
-              Download CSV
-            </Button>
-          </Col>
-        </Row>
-        <Row>
-          <DokkuTeamAppsTable
-            teamApps={teamApps}
-            teams={teams}
-            courseId={courseId}
-            testIdPrefix={`${testIdPrefix}-dokku-team-apps-table`}
-          />
-        </Row>
-      </Card.Body>
-    </Card>
+      <Card.Text data-testid={`${testIdPrefix}-dokku-team-apps-text`}>
+        Each row is a dokku app that belongs to a team; a team can have any
+        number of apps. ADMIN_EMAILS records whose emails belong in the
+        app&apos;s <code>ADMIN_EMAILS</code> config variable: None, Staff,
+        Team+Staff, or All. Choosing a value in the table saves it at once.
+      </Card.Text>
+      <Card.Text data-testid={`${testIdPrefix}-dokku-team-apps-csv-text`}>
+        Upload CSV adds or updates apps from a CSV file whose first line is{" "}
+        <code>team,app,admin_emails</code>, where <code>admin_emails</code> is{" "}
+        <code>None</code>, <code>Staff</code>, <code>Team+Staff</code> or{" "}
+        <code>All</code>. Apps that are not in the file are left as they are.
+        Download CSV gives this table in the same format.
+      </Card.Text>
+      <Row sm={4} className="g-3 mb-3">
+        <Col>
+          <Button
+            onClick={() => setShowCreateModal(true)}
+            data-testid={`${testIdPrefix}-create-dokku-team-app-button`}
+            className="w-100"
+          >
+            Create Team App
+          </Button>
+        </Col>
+        <Col>
+          <Button
+            onClick={() => setShowCsvModal(true)}
+            data-testid={`${testIdPrefix}-dokku-team-apps-csv-upload-button`}
+            className="w-100"
+          >
+            Upload CSV
+          </Button>
+        </Col>
+        <Col>
+          <Button
+            onClick={downloadCsv}
+            data-testid={`${testIdPrefix}-dokku-team-apps-csv-download-button`}
+            className="w-100"
+          >
+            Download CSV
+          </Button>
+        </Col>
+      </Row>
+      <Row>
+        <DokkuTeamAppsTable
+          teamApps={teamApps}
+          teams={teams}
+          courseId={courseId}
+          testIdPrefix={`${testIdPrefix}-dokku-team-apps-table`}
+        />
+      </Row>
+    </CollapsibleCard>
   );
 }

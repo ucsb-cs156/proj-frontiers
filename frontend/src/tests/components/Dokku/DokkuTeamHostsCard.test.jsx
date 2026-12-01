@@ -52,7 +52,21 @@ describe("DokkuTeamHostsCard tests", () => {
     expect(screen.getByTestId(`${testId}-dokku-hosts-card`)).toHaveTextContent(
       "Set Dokku Hosts",
     );
-    expect(screen.getByText("Set Dokku Hosts")).toHaveClass("card-header");
+    expect(screen.getByTestId(`${testId}-dokku-hosts-card`)).toHaveAttribute(
+      "class",
+      "mt-3 card",
+    );
+    expect(
+      screen.getByRole("heading", { level: 5, name: "Set Dokku Hosts" }),
+    ).toHaveClass("card-header");
+    // the card can be closed by clicking its header, and opened again
+    const toggle = screen.getByRole("button", { name: "Set Dokku Hosts" });
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByTestId(`${testId}-dokku-hosts-text`)).not.toBeVisible();
+    fireEvent.click(toggle);
+    expect(screen.getByTestId(`${testId}-dokku-hosts-text`)).toBeVisible();
     expect(screen.getByTestId(`${testId}-dokku-hosts-text`)).toHaveTextContent(
       "Enter the dokku host of each team of this course, for example " +
         "dokku-07.cs.ucsb.edu, then save. Leave the field blank for a team that " +
