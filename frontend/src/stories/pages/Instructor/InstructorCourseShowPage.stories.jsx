@@ -1,6 +1,7 @@
 import { apiCurrentUserFixtures } from "fixtures/currentUserFixtures";
 import { systemInfoFixtures } from "fixtures/systemInfoFixtures";
 import { http, HttpResponse } from "msw";
+import MockDate from "mockdate";
 
 import {
   withRouter,
@@ -16,8 +17,11 @@ import { showOrganizationAgeWarning } from "fixtures/courseWarningFixtures";
 import { jobsByCourseFixtures } from "fixtures/jobsByCourseFixtures";
 import { sectionsFixtures } from "fixtures/sectionsFixtures";
 import { dokkuAccountTranslationsFixtures } from "fixtures/dokkuAccountTranslationsFixtures";
+import { dokkuAdminEmailsFixtures } from "fixtures/dokkuAdminEmailsFixtures";
+import { dokkuTeamAppsFixtures } from "fixtures/dokkuTeamAppsFixtures";
+import { dokkuTeamHostsFixtures } from "fixtures/dokkuTeamHostsFixtures";
 import { newAssignmentsFixtures } from "fixtures/newAssignmentsFixtures";
-import { apiKeysFixtures } from "fixtures/apiKeysFixtures";
+import { apiKeysFixtures, apiKeysFixturesNow } from "fixtures/apiKeysFixtures";
 
 export default {
   title: "pages/Instructor/InstructorCourseShowPage",
@@ -384,6 +388,46 @@ ExampleCourseWithDokkuTab.parameters = {
           status: 200,
         });
       }),
+      http.get("/api/dokku/hosts", () => {
+        return HttpResponse.json(dokkuTeamHostsFixtures.threeTeams, {
+          status: 200,
+        });
+      }),
+      http.get("/api/dokku/teamapps", () => {
+        return HttpResponse.json(dokkuTeamAppsFixtures.threeTeamApps, {
+          status: 200,
+        });
+      }),
+      http.get("/api/dokku/adminemails", () => {
+        return HttpResponse.json(dokkuAdminEmailsFixtures.fourApps, {
+          status: 200,
+        });
+      }),
+      http.put("/api/dokku/hosts", async ({ request }) => {
+        const body = await request.text();
+        window.alert(
+          `Would have made HTTP request: ${request.method} ${request.url} with body:\n${body}`,
+        );
+        return HttpResponse.json(dokkuTeamHostsFixtures.threeTeams, {
+          status: 200,
+        });
+      }),
+      http.all("/api/dokku/teamapps", ({ request }) => {
+        window.alert(
+          `Would have made HTTP request: ${request.method} ${request.url}`,
+        );
+        return HttpResponse.json(dokkuTeamAppsFixtures.oneTeamApp[0], {
+          status: 200,
+        });
+      }),
+      http.post("/api/dokku/teamapps/upload/csv", ({ request }) => {
+        window.alert(
+          `Would have made HTTP request: ${request.method} ${request.url}`,
+        );
+        return HttpResponse.json(dokkuTeamAppsFixtures.uploadAllAccepted, {
+          status: 200,
+        });
+      }),
       http.put("/api/dokku/users_list_header", async ({ request }) => {
         const body = await request.text();
         window.alert(
@@ -416,6 +460,12 @@ ExampleCourseWithDokkuTab.parameters = {
 export const ExampleCourseWithApiKeysTab = Template.bind({});
 ExampleCourseWithApiKeysTab.args = {
   suppressMemoryRouter: true,
+};
+// The API Keys tab warns about keys that expire soon, counting from the
+// current date. Freeze the date so that the story looks the same every day.
+ExampleCourseWithApiKeysTab.beforeEach = () => {
+  MockDate.set(apiKeysFixturesNow);
+  return () => MockDate.reset();
 };
 ExampleCourseWithApiKeysTab.parameters = {
   msw: {
