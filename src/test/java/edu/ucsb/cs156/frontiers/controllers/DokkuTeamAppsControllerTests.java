@@ -668,7 +668,7 @@ public class DokkuTeamAppsControllerTests extends ControllerTestCase {
             + "\"Row 6: expected 3 columns (team,app,admin_emails) but found 2\","
             + "\"Row 7: team s26-99 not found\","
             + "\"Row 8: app name \\\"Proj_X\\\" is not valid\","
-            + "\"Row 9: admin_emails \\\"Everyone\\\" is not one of None, Team+Staff, All\"]}",
+            + "\"Row 9: admin_emails \\\"Everyone\\\" is not one of None, Staff, Team+Staff, All\"]}",
         response.getResponse().getContentAsString());
 
     verify(dokkuTeamAppRepository, times(1))
@@ -681,6 +681,40 @@ public class DokkuTeamAppsControllerTests extends ControllerTestCase {
     // rows are rejected for a bad app name or admin_emails before the app is looked up
     verify(dokkuTeamAppRepository, never()).findByTeamIdAndAppName(any(), eq("Proj_X"));
     verify(dokkuTeamAppRepository, never()).findByTeamIdAndAppName(any(), eq("proj-y"));
+  }
+
+  @Test
+  @WithInstructorCoursePermissions
+  public void upload_accepts_each_of_the_four_admin_emails_choices() throws Exception {
+    givenCourseExists();
+    when(teamRepository.findByCourseIdAndName(eq(1L), eq("s26-01"))).thenReturn(Optional.of(team1));
+    when(dokkuTeamAppRepository.findByTeamIdAndAppName(eq(11L), any()))
+        .thenReturn(Optional.empty());
+
+    String csv =
+        "team,app,admin_emails\n"
+            + "s26-01,app-none,None\n"
+            + "s26-01,app-staff,Staff\n"
+            + "s26-01,app-staff-by-name,staff\n"
+            + "s26-01,app-team-and-staff,Team+Staff\n"
+            + "s26-01,app-all,All\n";
+
+    MvcResult response = mockMvc.perform(upload(csv)).andExpect(status().isOk()).andReturn();
+
+    assertEquals(
+        "{\"created\":5,\"updated\":0,\"unchanged\":0,\"rejected\":[]}",
+        response.getResponse().getContentAsString());
+    verify(dokkuTeamAppRepository, times(1))
+        .save(eq(app(null, team1, "app-none", DokkuAdminEmails.NONE)));
+    verify(dokkuTeamAppRepository, times(1))
+        .save(eq(app(null, team1, "app-staff", DokkuAdminEmails.STAFF)));
+    verify(dokkuTeamAppRepository, times(1))
+        .save(eq(app(null, team1, "app-staff-by-name", DokkuAdminEmails.STAFF)));
+    verify(dokkuTeamAppRepository, times(1))
+        .save(eq(app(null, team1, "app-team-and-staff", DokkuAdminEmails.TEAM_AND_STAFF)));
+    verify(dokkuTeamAppRepository, times(1))
+        .save(eq(app(null, team1, "app-all", DokkuAdminEmails.ALL)));
+    verify(dokkuTeamAppRepository, times(5)).save(any());
   }
 
   @Test
@@ -767,7 +801,8 @@ public class DokkuTeamAppsControllerTests extends ControllerTestCase {
             List.of(
                 app(7L, team1, "proj-courses", DokkuAdminEmails.TEAM_AND_STAFF),
                 app(5L, team1, "proj-courses-qa", DokkuAdminEmails.NONE),
-                app(6L, team2, "proj-dining", DokkuAdminEmails.ALL)));
+                app(6L, team2, "proj-dining", DokkuAdminEmails.ALL),
+                app(8L, team2, "proj-dining-qa", DokkuAdminEmails.STAFF)));
 
     MvcResult response = performDownload();
 
@@ -775,7 +810,8 @@ public class DokkuTeamAppsControllerTests extends ControllerTestCase {
         "team,app,admin_emails\r\n"
             + "s26-01,proj-courses,Team+Staff\r\n"
             + "s26-01,proj-courses-qa,None\r\n"
-            + "s26-02,proj-dining,All\r\n",
+            + "s26-02,proj-dining,All\r\n"
+            + "s26-02,proj-dining-qa,Staff\r\n",
         response.getResponse().getContentAsString());
     assertEquals(
         "attachment;filename=CMPSC156_dokku_team_apps.csv",

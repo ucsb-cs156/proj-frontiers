@@ -178,15 +178,15 @@ export default function DokkuTeamAppsCard({
         <Card.Text data-testid={`${testIdPrefix}-dokku-team-apps-text`}>
           Each row is a dokku app that belongs to a team; a team can have any
           number of apps. ADMIN_EMAILS records whose emails belong in the
-          app&apos;s <code>ADMIN_EMAILS</code> config variable: None,
+          app&apos;s <code>ADMIN_EMAILS</code> config variable: None, Staff,
           Team+Staff, or All. Choosing a value in the table saves it at once.
         </Card.Text>
         <Card.Text data-testid={`${testIdPrefix}-dokku-team-apps-csv-text`}>
           Upload CSV adds or updates apps from a CSV file whose first line is{" "}
           <code>team,app,admin_emails</code>, where <code>admin_emails</code> is{" "}
-          <code>None</code>, <code>Team+Staff</code> or <code>All</code>. Apps
-          that are not in the file are left as they are. Download CSV gives this
-          table in the same format.
+          <code>None</code>, <code>Staff</code>, <code>Team+Staff</code> or{" "}
+          <code>All</code>. Apps that are not in the file are left as they are.
+          Download CSV gives this table in the same format.
         </Card.Text>
         <Row sm={4} className="g-3 mb-3">
           <Col>

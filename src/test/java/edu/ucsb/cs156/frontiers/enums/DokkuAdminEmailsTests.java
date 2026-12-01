@@ -13,7 +13,10 @@ public class DokkuAdminEmailsTests {
   public void values_are_in_the_order_shown_to_users() {
     assertArrayEquals(
         new DokkuAdminEmails[] {
-          DokkuAdminEmails.NONE, DokkuAdminEmails.TEAM_AND_STAFF, DokkuAdminEmails.ALL
+          DokkuAdminEmails.NONE,
+          DokkuAdminEmails.STAFF,
+          DokkuAdminEmails.TEAM_AND_STAFF,
+          DokkuAdminEmails.ALL
         },
         DokkuAdminEmails.values());
   }
@@ -21,6 +24,7 @@ public class DokkuAdminEmailsTests {
   @Test
   public void labels_are_the_human_readable_forms() {
     assertEquals("None", DokkuAdminEmails.NONE.getLabel());
+    assertEquals("Staff", DokkuAdminEmails.STAFF.getLabel());
     assertEquals("Team+Staff", DokkuAdminEmails.TEAM_AND_STAFF.getLabel());
     assertEquals("All", DokkuAdminEmails.ALL.getLabel());
   }
@@ -28,6 +32,7 @@ public class DokkuAdminEmailsTests {
   @Test
   public void fromText_accepts_labels() {
     assertEquals(Optional.of(DokkuAdminEmails.NONE), DokkuAdminEmails.fromText("None"));
+    assertEquals(Optional.of(DokkuAdminEmails.STAFF), DokkuAdminEmails.fromText("Staff"));
     assertEquals(
         Optional.of(DokkuAdminEmails.TEAM_AND_STAFF), DokkuAdminEmails.fromText("Team+Staff"));
     assertEquals(Optional.of(DokkuAdminEmails.ALL), DokkuAdminEmails.fromText("All"));
@@ -36,6 +41,7 @@ public class DokkuAdminEmailsTests {
   @Test
   public void fromText_accepts_enum_names() {
     assertEquals(Optional.of(DokkuAdminEmails.NONE), DokkuAdminEmails.fromText("NONE"));
+    assertEquals(Optional.of(DokkuAdminEmails.STAFF), DokkuAdminEmails.fromText("STAFF"));
     assertEquals(
         Optional.of(DokkuAdminEmails.TEAM_AND_STAFF), DokkuAdminEmails.fromText("TEAM_AND_STAFF"));
     assertEquals(Optional.of(DokkuAdminEmails.ALL), DokkuAdminEmails.fromText("ALL"));
@@ -50,6 +56,7 @@ public class DokkuAdminEmailsTests {
         DokkuAdminEmails.fromText("\tteam_and_staff\n"));
     assertEquals(Optional.of(DokkuAdminEmails.ALL), DokkuAdminEmails.fromText(" all"));
     assertEquals(Optional.of(DokkuAdminEmails.NONE), DokkuAdminEmails.fromText("none "));
+    assertEquals(Optional.of(DokkuAdminEmails.STAFF), DokkuAdminEmails.fromText(" sTaFf\t"));
   }
 
   @Test
@@ -60,6 +67,8 @@ public class DokkuAdminEmailsTests {
     assertEquals(Optional.empty(), DokkuAdminEmails.fromText("Everyone"));
     assertEquals(Optional.empty(), DokkuAdminEmails.fromText("Team + Staff"));
     assertEquals(Optional.empty(), DokkuAdminEmails.fromText("Team"));
+    assertEquals(Optional.empty(), DokkuAdminEmails.fromText("Staff+Team"));
+    assertEquals(Optional.empty(), DokkuAdminEmails.fromText("Staffs"));
   }
 
   @Test
@@ -69,5 +78,7 @@ public class DokkuAdminEmailsTests {
     assertEquals(
         DokkuAdminEmails.TEAM_AND_STAFF,
         mapper.readValue("\"TEAM_AND_STAFF\"", DokkuAdminEmails.class));
+    assertEquals("\"STAFF\"", mapper.writeValueAsString(DokkuAdminEmails.STAFF));
+    assertEquals(DokkuAdminEmails.STAFF, mapper.readValue("\"STAFF\"", DokkuAdminEmails.class));
   }
 }

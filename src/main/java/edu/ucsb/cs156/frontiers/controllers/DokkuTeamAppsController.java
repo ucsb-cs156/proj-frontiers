@@ -238,8 +238,9 @@ public class DokkuTeamAppsController extends ApiController {
       description =
           "Each row creates the app for that team, or updates its admin_emails if the team already"
               + " has an app with that name; apps not in the file are unchanged. admin_emails is"
-              + " one of None, Team+Staff, All. Rows that name a team that is not in the course, or"
-              + " have an invalid app name or admin_emails value, are reported as rejected.")
+              + " one of None, Staff, Team+Staff, All. Rows that name a team that is not in the"
+              + " course, or have an invalid app name or admin_emails value, are reported as"
+              + " rejected.")
   @PreAuthorize("@CourseSecurity.hasManagePermissions(#root, #courseId)")
   @PostMapping(
       value = "/upload/csv",
@@ -300,7 +301,7 @@ public class DokkuTeamAppsController extends ApiController {
         Optional<DokkuAdminEmails> adminEmails = DokkuAdminEmails.fromText(adminEmailsText);
         if (adminEmails.isEmpty()) {
           rejected.add(
-              "Row %d: admin_emails \"%s\" is not one of None, Team+Staff, All"
+              "Row %d: admin_emails \"%s\" is not one of None, Staff, Team+Staff, All"
                   .formatted(rowNumber, adminEmailsText));
           continue;
         }
@@ -339,8 +340,8 @@ public class DokkuTeamAppsController extends ApiController {
       summary = "Download the dokku team apps of a course as a CSV file",
       description =
           "Returns a CSV file with the header team,app,admin_emails and one line per dokku team"
-              + " app, sorted by team then app. admin_emails is one of None, Team+Staff, All. The"
-              + " file can be uploaded again with the CSV upload endpoint.",
+              + " app, sorted by team then app. admin_emails is one of None, Staff, Team+Staff,"
+              + " All. The file can be uploaded again with the CSV upload endpoint.",
       responses = {
         @ApiResponse(
             responseCode = "200",

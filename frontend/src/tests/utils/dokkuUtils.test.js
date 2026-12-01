@@ -85,9 +85,10 @@ describe("dokkuUtils tests", () => {
     );
   });
 
-  test("DOKKU_ADMIN_EMAILS_OPTIONS lists the three choices in order", () => {
+  test("DOKKU_ADMIN_EMAILS_OPTIONS lists the four choices in order", () => {
     expect(DOKKU_ADMIN_EMAILS_OPTIONS).toEqual([
       { value: "NONE", label: "None" },
+      { value: "STAFF", label: "Staff" },
       { value: "TEAM_AND_STAFF", label: "Team+Staff" },
       { value: "ALL", label: "All" },
     ]);

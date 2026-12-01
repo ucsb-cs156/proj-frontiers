@@ -61,10 +61,17 @@ export function dokkuTeamAppsCsvUrl(courseId) {
 
 /**
  * The choices for the ADMIN_EMAILS setting of a dokku team app: the value the
- * backend stores, and the label shown for it.
+ * backend stores, and the label shown for it. In the order shown, from the
+ * fewest people to the most:
+ *
+ *   None        no users
+ *   Staff       all staff for the course
+ *   Team+Staff  all members of the team and all staff for the course
+ *   All         all staff and students in the entire course
  */
 export const DOKKU_ADMIN_EMAILS_OPTIONS = [
   { value: "NONE", label: "None" },
+  { value: "STAFF", label: "Staff" },
   { value: "TEAM_AND_STAFF", label: "Team+Staff" },
   { value: "ALL", label: "All" },
 ];

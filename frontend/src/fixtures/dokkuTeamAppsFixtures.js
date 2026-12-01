@@ -39,7 +39,7 @@ const dokkuTeamAppsFixtures = {
     unchanged: 0,
     rejected: [
       "Row 3: team s26-99 not found",
-      'Row 4: admin_emails "Everyone" is not one of None, Team+Staff, All',
+      'Row 4: admin_emails "Everyone" is not one of None, Staff, Team+Staff, All',
     ],
   },
 };

@@ -34,6 +34,7 @@ describe("DokkuTeamAppsForm tests", () => {
     ]);
     expect(optionsOf(screen.getByTestId(`${testId}-adminEmails`))).toEqual([
       ["NONE", "None"],
+      ["STAFF", "Staff"],
       ["TEAM_AND_STAFF", "Team+Staff"],
       ["ALL", "All"],
     ]);
