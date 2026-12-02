@@ -46,6 +46,31 @@ const teamProjectsFixtures = {
     repoName: "proj-happycows-s26-02",
     repoUrl: "https://github.com/ucsb-cs156-s26/proj-happycows-s26-02",
   },
+  // as GET /api/teamprojects/student gives them: the current user's teams,
+  // sorted by name, each with its projects
+  studentTeams: [
+    {
+      teamId: 11,
+      teamName: "s26-01",
+      projects: [
+        {
+          id: 1,
+          teamId: 11,
+          teamName: "s26-01",
+          repoName: "proj-courses-s26-01",
+          repoUrl: "https://github.com/ucsb-cs156-s26/proj-courses-s26-01",
+        },
+        {
+          id: 2,
+          teamId: 11,
+          teamName: "s26-01",
+          repoName: "proj-organic-s26-01",
+          repoUrl: "https://github.com/ucsb-cs156-s26/proj-organic-s26-01",
+        },
+      ],
+    },
+    { teamId: 14, teamName: "s26-pair-07", projects: [] },
+  ],
   uploadResult: {
     created: 2,
     unchanged: 1,

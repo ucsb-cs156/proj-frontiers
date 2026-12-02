@@ -31,6 +31,22 @@ export function setUpTeamProjectsCardStorageKey(courseId) {
 }
 
 /**
+ * Query key, and URL, of the current user's teams in a course, each with its
+ * projects; what a student sees on their Team Projects tab.
+ */
+export function studentTeamProjectsQueryKey(courseId) {
+  return `/api/teamprojects/student?courseId=${courseId}`;
+}
+
+/**
+ * Where the card of one of a student's teams keeps, in local storage, whether
+ * it was left open.
+ */
+export function studentTeamCardStorageKey(courseId, teamId) {
+  return `frontiers.studentTeamProjects.${courseId}.${teamId}.card`;
+}
+
+/**
  * GitHub repository names are 1 to 100 letters, digits, hyphens, underscores
  * and periods, and are not "." or "..". The backend applies the same rule.
  */

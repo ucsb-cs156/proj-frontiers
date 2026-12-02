@@ -24,9 +24,12 @@ import edu.ucsb.cs156.frontiers.annotations.WithStudentCoursePermissions;
 import edu.ucsb.cs156.frontiers.controllers.TeamProjectsController.CheckResult;
 import edu.ucsb.cs156.frontiers.controllers.TeamProjectsController.UploadResult;
 import edu.ucsb.cs156.frontiers.entities.Course;
+import edu.ucsb.cs156.frontiers.entities.RosterStudent;
 import edu.ucsb.cs156.frontiers.entities.Team;
+import edu.ucsb.cs156.frontiers.entities.TeamMember;
 import edu.ucsb.cs156.frontiers.entities.TeamProject;
 import edu.ucsb.cs156.frontiers.repositories.CourseRepository;
+import edu.ucsb.cs156.frontiers.repositories.RosterStudentRepository;
 import edu.ucsb.cs156.frontiers.repositories.TeamProjectRepository;
 import edu.ucsb.cs156.frontiers.repositories.TeamRepository;
 import edu.ucsb.cs156.frontiers.services.TeamProjectGithubService;
@@ -34,6 +37,7 @@ import edu.ucsb.cs156.frontiers.services.TeamProjectGithubService.TeamRepoAccess
 import edu.ucsb.cs156.frontiers.services.TeamProjectGithubService.TeamRepoCheck;
 import edu.ucsb.cs156.frontiers.testconfig.TestConfig;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -60,12 +64,18 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
 
   @MockitoBean TeamProjectRepository teamProjectRepository;
 
+  @MockitoBean RosterStudentRepository rosterStudentRepository;
+
   @MockitoBean TeamProjectGithubService teamProjectGithubService;
 
   private static final String URL = "/api/teamprojects";
   private static final String CHECK_URL = "/api/teamprojects/check";
   private static final String UPLOAD_URL = "/api/teamprojects/upload/csv";
   private static final String DOWNLOAD_URL = "/api/teamprojects/csv";
+  private static final String STUDENT_URL = "/api/teamprojects/student";
+
+  /** The email of the user of {@code @WithMockUser}, as MockCurrentUserServiceImpl makes it. */
+  private static final String USER_EMAIL = "user@example.org";
 
   private static final String ORG = "ucsb-cs156-s26";
 
@@ -168,12 +178,14 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
     mockMvc.perform(get(URL).param("courseId", "1")).andExpect(status().is(403));
     mockMvc.perform(get(DOWNLOAD_URL).param("courseId", "1")).andExpect(status().is(403));
     mockMvc.perform(checkRequest("11", "proj-x")).andExpect(status().is(403));
+    mockMvc.perform(get(STUDENT_URL).param("courseId", "1")).andExpect(status().is(403));
     verify(courseRepository, never()).findById(any());
   }
 
   @Test
   @WithMockUser(roles = {"USER"})
   public void users_without_course_permissions_cannot_use_any_endpoint() throws Exception {
+    mockMvc.perform(get(STUDENT_URL).param("courseId", "1")).andExpect(status().is(403));
     mockMvc.perform(get(URL).param("courseId", "1")).andExpect(status().is(403));
     mockMvc.perform(get(DOWNLOAD_URL).param("courseId", "1")).andExpect(status().is(403));
     mockMvc.perform(checkRequest("11", "proj-x")).andExpect(status().is(403));
@@ -185,8 +197,9 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
 
   @Test
   @WithStudentCoursePermissions
-  public void students_of_the_course_cannot_use_any_endpoint() throws Exception {
+  public void students_of_the_course_cannot_use_the_endpoints_for_staff() throws Exception {
     mockMvc.perform(get(URL).param("courseId", "1")).andExpect(status().is(403));
+    mockMvc.perform(get(DOWNLOAD_URL).param("courseId", "1")).andExpect(status().is(403));
     mockMvc.perform(checkRequest("11", "proj-x")).andExpect(status().is(403));
     mockMvc.perform(postProject("11", "proj-x")).andExpect(status().is(403));
     verify(courseRepository, never()).findById(any());
@@ -248,6 +261,121 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
 
     assertEquals("Course with id 1 not found", body(response).get("message"));
     verify(teamProjectRepository, never()).findByTeamCourseIdOrderByTeamNameAscRepoNameAsc(any());
+  }
+
+  // ---- a student's own teams ----
+
+  private static RosterStudent onTeams(Team... teams) {
+    RosterStudent student = RosterStudent.builder().id(40L).email(USER_EMAIL).build();
+    student.setTeamMembers(
+        Arrays.stream(teams)
+            .map(team -> TeamMember.builder().team(team).rosterStudent(student).build())
+            .toList());
+    return student;
+  }
+
+  @Test
+  @WithStudentCoursePermissions
+  public void a_student_gets_their_own_teams_sorted_by_name_each_with_its_projects()
+      throws Exception {
+    givenCourseExists();
+    // sorted by name ignoring case, so "alpha" comes before "Beta"
+    Team alpha = Team.builder().id(31L).name("alpha").course(course).build();
+    Team beta = Team.builder().id(32L).name("Beta").course(course).build();
+    when(rosterStudentRepository.findByCourseIdAndEmail(eq(1L), eq(USER_EMAIL)))
+        .thenReturn(Optional.of(onTeams(beta, alpha)));
+    when(teamProjectRepository.findByTeamIdOrderByRepoNameAsc(eq(31L)))
+        .thenReturn(List.of(project(5L, alpha, "proj-a"), project(6L, alpha, "proj-b")));
+    when(teamProjectRepository.findByTeamIdOrderByRepoNameAsc(eq(32L))).thenReturn(List.of());
+
+    MvcResult response =
+        mockMvc
+            .perform(get(STUDENT_URL).param("courseId", "1"))
+            .andExpect(status().isOk())
+            .andReturn();
+
+    assertEquals(
+        List.of(
+            Map.of(
+                "teamId",
+                31,
+                "teamName",
+                "alpha",
+                "projects",
+                List.of(
+                    Map.of(
+                        "id",
+                        5,
+                        "teamId",
+                        31,
+                        "teamName",
+                        "alpha",
+                        "repoName",
+                        "proj-a",
+                        "repoUrl",
+                        "https://github.com/ucsb-cs156-s26/proj-a"),
+                    Map.of(
+                        "id",
+                        6,
+                        "teamId",
+                        31,
+                        "teamName",
+                        "alpha",
+                        "repoName",
+                        "proj-b",
+                        "repoUrl",
+                        "https://github.com/ucsb-cs156-s26/proj-b"))),
+            Map.of("teamId", 32, "teamName", "Beta", "projects", List.of())),
+        mapper.readValue(response.getResponse().getContentAsString(), List.class));
+  }
+
+  @Test
+  @WithStudentCoursePermissions
+  public void a_student_on_no_team_gets_an_empty_list() throws Exception {
+    givenCourseExists();
+    when(rosterStudentRepository.findByCourseIdAndEmail(eq(1L), eq(USER_EMAIL)))
+        .thenReturn(Optional.of(onTeams()));
+
+    MvcResult response =
+        mockMvc
+            .perform(get(STUDENT_URL).param("courseId", "1"))
+            .andExpect(status().isOk())
+            .andReturn();
+
+    assertEquals("[]", response.getResponse().getContentAsString());
+  }
+
+  @Test
+  @WithStaffCoursePermissions
+  public void someone_who_is_not_on_the_roster_gets_an_empty_list() throws Exception {
+    givenCourseExists();
+    when(rosterStudentRepository.findByCourseIdAndEmail(eq(1L), eq(USER_EMAIL)))
+        .thenReturn(Optional.empty());
+
+    MvcResult response =
+        mockMvc
+            .perform(get(STUDENT_URL).param("courseId", "1"))
+            .andExpect(status().isOk())
+            .andReturn();
+
+    assertEquals("[]", response.getResponse().getContentAsString());
+    verify(rosterStudentRepository, times(1)).findByCourseIdAndEmail(eq(1L), eq(USER_EMAIL));
+    verify(teamProjectRepository, never()).findByTeamIdOrderByRepoNameAsc(any());
+  }
+
+  @Test
+  @WithStudentCoursePermissions
+  public void a_students_teams_in_a_course_that_does_not_exist_is_a_404() throws Exception {
+    when(courseRepository.findById(eq(1L))).thenReturn(Optional.empty());
+
+    MvcResult response =
+        mockMvc
+            .perform(get(STUDENT_URL).param("courseId", "1"))
+            .andExpect(status().isNotFound())
+            .andReturn();
+
+    assertEquals("Course with id 1 not found", body(response).get("message"));
+    verify(rosterStudentRepository, never()).findByCourseIdAndEmail(any(), any());
   }
 
   // ---- repository names ----
