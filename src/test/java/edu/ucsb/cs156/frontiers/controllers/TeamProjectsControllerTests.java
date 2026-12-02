@@ -83,6 +83,7 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
   private static final String DOWNLOAD_URL = "/api/teamprojects/csv";
   private static final String STUDENT_URL = "/api/teamprojects/student";
   private static final String DASHBOARD_URL = "/api/teamprojects/dashboard";
+  private static final String STUDENT_DASHBOARD_URL = "/api/teamprojects/student/dashboard";
 
   /** The email of the user of {@code @WithMockUser}, as MockCurrentUserServiceImpl makes it. */
   private static final String USER_EMAIL = "user@example.org";
@@ -190,6 +191,7 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
     mockMvc.perform(checkRequest("11", "proj-x")).andExpect(status().is(403));
     mockMvc.perform(get(STUDENT_URL).param("courseId", "1")).andExpect(status().is(403));
     mockMvc.perform(get(DASHBOARD_URL).param("courseId", "1")).andExpect(status().is(403));
+    mockMvc.perform(studentDashboard("11")).andExpect(status().is(403));
     verify(courseRepository, never()).findById(any());
   }
 
@@ -204,6 +206,7 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
     mockMvc.perform(deleteProject("5")).andExpect(status().is(403));
     mockMvc.perform(upload("team,repo\n")).andExpect(status().is(403));
     mockMvc.perform(get(DASHBOARD_URL).param("courseId", "1")).andExpect(status().is(403));
+    mockMvc.perform(studentDashboard("11")).andExpect(status().is(403));
     verify(courseRepository, never()).findById(any());
   }
 
@@ -524,6 +527,84 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
         Team.builder().id(14L).name("s26-staff").course(course).isStaffTeam(true).build();
     assertEquals(Set.of(), TeamProjectsController.githubLogins(course, team1));
     assertEquals(Set.of(), TeamProjectsController.githubLogins(course, staffTeam));
+  }
+
+  // ---- a student's own team's statistics ----
+
+  private static MockHttpServletRequestBuilder studentDashboard(String teamId) {
+    return get(STUDENT_DASHBOARD_URL).param("courseId", "1").param("teamId", teamId);
+  }
+
+  @Test
+  @WithStudentCoursePermissions
+  public void a_student_gets_the_statistics_of_their_own_teams_projects() throws Exception {
+    givenCourseExists();
+    team2.setTeamMembers(List.of(memberWithLogin(team2, "carol-gh")));
+    RosterStudent student = onTeams(team1, team2);
+    when(rosterStudentRepository.findByCourseIdAndEmail(eq(1L), eq(USER_EMAIL)))
+        .thenReturn(Optional.of(student));
+    when(teamProjectRepository.findByTeamIdOrderByRepoNameAsc(eq(12L)))
+        .thenReturn(List.of(project(6L, team2, "proj-b")));
+    when(teamProjectStatsService.statsFor(
+            eq(course), eq(List.of(new RepoRequest("proj-b", Set.of("carol-gh"))))))
+        .thenReturn(List.of(new RepoStats(CiStatus.PENDING, 1, 2, 3, 5, null)));
+
+    MvcResult response =
+        mockMvc.perform(studentDashboard("12")).andExpect(status().isOk()).andReturn();
+
+    String expected =
+        """
+        [
+          {"id": 6, "teamId": 12, "teamName": "s26-02", "repoName": "proj-b",
+           "repoUrl": "https://github.com/ucsb-cs156-s26/proj-b",
+           "ciStatus": "PENDING", "openPullRequests": 1, "mergedPullRequests": 2,
+           "teamCodeReviews": 3, "points": 5, "error": null}
+        ]
+        """;
+    assertEquals(
+        mapper.readTree(expected), mapper.readTree(response.getResponse().getContentAsString()));
+  }
+
+  @Test
+  @WithStudentCoursePermissions
+  public void a_student_cannot_get_the_statistics_of_a_team_they_are_not_on() throws Exception {
+    givenCourseExists();
+    when(rosterStudentRepository.findByCourseIdAndEmail(eq(1L), eq(USER_EMAIL)))
+        .thenReturn(Optional.of(onTeams(team1)));
+
+    MvcResult response =
+        mockMvc.perform(studentDashboard("12")).andExpect(status().isNotFound()).andReturn();
+
+    assertEquals("Team with id 12 not found", body(response).get("message"));
+    verify(teamProjectRepository, never()).findByTeamIdOrderByRepoNameAsc(any());
+    verify(teamProjectStatsService, never()).statsFor(any(), any());
+  }
+
+  @Test
+  @WithStaffCoursePermissions
+  public void someone_not_on_the_roster_has_no_team_to_get_the_statistics_of() throws Exception {
+    givenCourseExists();
+    when(rosterStudentRepository.findByCourseIdAndEmail(eq(1L), eq(USER_EMAIL)))
+        .thenReturn(Optional.empty());
+
+    MvcResult response =
+        mockMvc.perform(studentDashboard("11")).andExpect(status().isNotFound()).andReturn();
+
+    assertEquals("Team with id 11 not found", body(response).get("message"));
+    verify(teamProjectStatsService, never()).statsFor(any(), any());
+  }
+
+  @Test
+  @WithStudentCoursePermissions
+  public void a_students_team_statistics_in_a_course_that_does_not_exist_is_a_404()
+      throws Exception {
+    when(courseRepository.findById(eq(1L))).thenReturn(Optional.empty());
+
+    MvcResult response =
+        mockMvc.perform(studentDashboard("11")).andExpect(status().isNotFound()).andReturn();
+
+    assertEquals("Course with id 1 not found", body(response).get("message"));
+    verify(rosterStudentRepository, never()).findByCourseIdAndEmail(any(), any());
   }
 
   // ---- repository names ----

@@ -2,6 +2,7 @@ import React from "react";
 import StudentTeamProjectsCard from "main/components/TeamProjects/StudentTeamProjectsCard";
 import teamProjectsFixtures from "fixtures/teamProjectsFixtures";
 import { studentTeamCardStorageKey } from "main/utils/teamProjectsUtils";
+import { http, HttpResponse } from "msw";
 
 export default {
   title: "components/TeamProjects/StudentTeamProjectsCard",
@@ -38,12 +39,22 @@ const openCardWithoutProjects = (Story) => {
   return <Story />;
 };
 
+// The statistics of team s26-01's two projects
+const statisticsHandlers = [
+  http.get("/api/teamprojects/student/dashboard", () => {
+    return HttpResponse.json(teamProjectsFixtures.dashboardRows.slice(0, 2), {
+      status: 200,
+    });
+  }),
+];
+
 export const Closed = Template.bind({});
 Closed.args = {
   courseId: 7,
   team: teamWithProjects,
 };
 Closed.decorators = [closedCard];
+Closed.parameters = { msw: statisticsHandlers };
 
 export const WithProjects = Template.bind({});
 WithProjects.args = {
@@ -51,6 +62,7 @@ WithProjects.args = {
   team: teamWithProjects,
 };
 WithProjects.decorators = [openCardWithProjects];
+WithProjects.parameters = { msw: statisticsHandlers };
 
 export const NoProjects = Template.bind({});
 NoProjects.args = {

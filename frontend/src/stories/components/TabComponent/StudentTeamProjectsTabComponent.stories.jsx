@@ -37,6 +37,11 @@ Default.parameters = {
         status: 200,
       });
     }),
+    http.get("/api/teamprojects/student/dashboard", () => {
+      return HttpResponse.json(teamProjectsFixtures.dashboardRows.slice(0, 2), {
+        status: 200,
+      });
+    }),
   ],
 };
 
