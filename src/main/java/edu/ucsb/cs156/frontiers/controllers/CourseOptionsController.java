@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -59,6 +60,36 @@ public class CourseOptionsController extends ApiController {
       if (options.containsKey(courseOption.getOption())) {
         options.put(courseOption.getOption(), courseOption.getEnabled());
       }
+    }
+    return options;
+  }
+
+  /**
+   * The options that the students of a course may read, because what their course page shows
+   * depends on them. The other options are only readable by those who can manage the course.
+   */
+  public static final List<CourseOptions> STUDENT_READABLE_OPTIONS =
+      List.of(CourseOptions.TRACK_TEAM_PROJECTS);
+
+  /**
+   * The options in {@link #STUDENT_READABLE_OPTIONS}, readable by any member of the course,
+   * including the students on its roster.
+   */
+  @Operation(summary = "Get the toggleable options of a course that its students may read")
+  @PreAuthorize("@CourseSecurity.hasCourseMemberPermissions(#root, #courseId)")
+  @GetMapping("/student")
+  public Map<String, Boolean> getStudentCourseOptions(
+      @Parameter(name = "courseId") @RequestParam Long courseId) {
+    ensureCourseExists(courseId);
+
+    LinkedHashMap<String, Boolean> options = new LinkedHashMap<>();
+    for (CourseOptions courseOption : STUDENT_READABLE_OPTIONS) {
+      boolean enabled =
+          courseOptionRepository
+              .findByCourseIdAndOption(courseId, courseOption.name())
+              .map(CourseOption::getEnabled)
+              .orElse(false);
+      options.put(courseOption.name(), enabled);
     }
     return options;
   }

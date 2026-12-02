@@ -1448,6 +1448,112 @@ describe("InstructorCourseShowPage tests", () => {
     });
   });
 
+  describe("Team Projects tab", () => {
+    const setupCourse7WithTeamProjectsOption = (trackTeamProjects) => {
+      setupInstructorUser();
+      axiosMock.onGet("/api/courses/7").reply(200, {
+        ...coursesFixtures.severalCourses[0],
+        id: 7,
+      });
+      axiosMock.onGet("/api/course/options").reply(200, {
+        ENABLE_CANVAS: false,
+        TRANSLATE_SECTIONS: false,
+        DOKKU_MANAGER: false,
+        TRACK_TEAM_PROJECTS: trackTeamProjects,
+      });
+    };
+
+    const renderPage = () =>
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={["/instructor/courses/7"]}>
+            <Routes>
+              <Route
+                path="/instructor/courses/:id"
+                element={<InstructorCourseShowPage />}
+              />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+
+    test("is shown, right after Teams, when the TRACK_TEAM_PROJECTS option is enabled", async () => {
+      setupCourse7WithTeamProjectsOption(true);
+
+      renderPage();
+
+      const teamProjectsTab = await screen.findByRole("tab", {
+        name: "Team Projects",
+      });
+      expect(teamProjectsTab).toHaveAttribute(
+        "data-rr-ui-event-key",
+        "team-projects",
+      );
+      const tabNames = screen.getAllByRole("tab").map((tab) => tab.textContent);
+      expect(tabNames).toEqual([
+        "Students",
+        "Staff",
+        "Teams",
+        "Team Projects",
+        "Assignments",
+        "Jobs",
+        "Downloads",
+        "Settings",
+      ]);
+
+      fireEvent.click(teamProjectsTab);
+      expect(teamProjectsTab).toHaveAttribute("aria-selected", "true");
+      const tab = screen.getByTestId(
+        "InstructorCourseShowPage-team-projects-tab-component",
+      );
+      expect(tab.parentElement).toHaveClass("pt-2");
+      expect(tab).toHaveTextContent(
+        "Team projects for this course will appear here.",
+      );
+    });
+
+    test("is hidden when the TRACK_TEAM_PROJECTS option is disabled", async () => {
+      setupCourse7WithTeamProjectsOption(false);
+
+      renderPage();
+
+      await screen.findByTestId("InstructorCourseShowPage-title");
+      await waitFor(() =>
+        expect(
+          queryClient.getQueryData(["/api/course/options/?courseId=7"]),
+        ).toEqual(expect.objectContaining({ TRACK_TEAM_PROJECTS: false })),
+      );
+
+      expect(
+        screen.queryByRole("tab", { name: "Team Projects" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId(
+          "InstructorCourseShowPage-team-projects-tab-component",
+        ),
+      ).not.toBeInTheDocument();
+    });
+
+    test("is hidden when the TRACK_TEAM_PROJECTS option is not strictly true", async () => {
+      setupCourse7WithTeamProjectsOption("unexpected");
+
+      renderPage();
+
+      await screen.findByTestId("InstructorCourseShowPage-title");
+      await waitFor(() =>
+        expect(
+          queryClient.getQueryData(["/api/course/options/?courseId=7"]),
+        ).toEqual(
+          expect.objectContaining({ TRACK_TEAM_PROJECTS: "unexpected" }),
+        ),
+      );
+
+      expect(
+        screen.queryByRole("tab", { name: "Team Projects" }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
   describe("EduDora tab", () => {
     const setupCourse7WithEduDoraOption = (enableEduDora) => {
       setupInstructorUser();
@@ -2088,6 +2194,30 @@ describe("InstructorCourseShowPage tests", () => {
       expect(screen.getByTestId("location-probe").textContent).toBe(
         "/instructor/courses/7?tab=edudora",
       );
+    });
+
+    test("?tab=team-projects shows the Team Projects tab when the Track Team Projects option is on", async () => {
+      setupCourse7({ TRACK_TEAM_PROJECTS: true });
+      renderAt("/instructor/courses/7?tab=team-projects");
+      await waitFor(() => expect(selectedTab()).toEqual(["Team Projects"]));
+      expect(window.localStorage.getItem("frontiers.courseTab.7")).toBe(
+        "team-projects",
+      );
+    });
+
+    test("?tab=team-projects shows the Assignments tab when the Track Team Projects option is off", async () => {
+      setupCourse7({ TRACK_TEAM_PROJECTS: false });
+      renderAt("/instructor/courses/7?tab=team-projects");
+      await screen.findByRole("tab", { name: "Settings" });
+      await waitFor(() =>
+        expect(
+          queryClient.getQueryData(["/api/course/options/?courseId=7"]),
+        ).toEqual(expect.objectContaining({ TRACK_TEAM_PROJECTS: false })),
+      );
+      expect(selectedTab()).toEqual(["Assignments"]);
+      expect(
+        screen.queryByRole("tab", { name: "Team Projects" }),
+      ).not.toBeInTheDocument();
     });
 
     test("?tab=settings shows the Assignments tab when there is no Settings tab", async () => {
