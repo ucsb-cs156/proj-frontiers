@@ -20,7 +20,8 @@ import {
 
 // The Set up Team Projects card of the instructor and staff Team Projects tab:
 // create a team project (a team and a repository it works on), list them with
-// a search box, delete them, and upload or download them as CSV.
+// a search box, delete them, upload or download them as CSV, and refresh the
+// repo cache (the organization's repositories, as Frontiers last saw them).
 export default function SetUpTeamProjectsCard({
   courseId,
   testIdPrefix = "SetUpTeamProjectsCard",
@@ -106,6 +107,23 @@ export default function SetUpTeamProjectsCard({
     [queryKey],
   );
 
+  // Launches a job; no query shows the repo cache yet, so none is refreshed.
+  const refreshRepoCacheMutation = useBackendMutation(
+    () => ({
+      url: "/api/repocache/refresh",
+      method: "POST",
+      params: { courseId: courseId },
+    }),
+    {
+      onSuccess: (job) => {
+        toast(
+          `Refreshing the repo cache (job ${job.id}). It may take a minute.`,
+        );
+      },
+      onError: (error) => toast(teamProjectErrorMessage(error)),
+    },
+  );
+
   const visibleProjects = filterTeamProjects(teamProjects, search);
 
   return (
@@ -186,6 +204,11 @@ export default function SetUpTeamProjectsCard({
         <code>team,repo</code>. Projects that are not in the file are left as
         they are. Download CSV gives this table in the same format.
       </Card.Text>
+      <Card.Text data-testid={`${testIdPrefix}-repo-cache-text`}>
+        Frontiers keeps a list of the organization&apos;s repositories, the repo
+        cache, to look them up by name quickly. If a repository is not coming
+        up, click Refresh Repo Cache to get the list from GitHub again.
+      </Card.Text>
       <Row sm={4} className="g-3 mb-3">
         <Col>
           <Button
@@ -212,6 +235,17 @@ export default function SetUpTeamProjectsCard({
             className="w-100"
           >
             Download CSV
+          </Button>
+        </Col>
+        <Col>
+          <Button
+            variant="outline-primary"
+            onClick={() => refreshRepoCacheMutation.mutate()}
+            disabled={refreshRepoCacheMutation.isPending}
+            data-testid={`${testIdPrefix}-refresh-repo-cache-button`}
+            className="w-100"
+          >
+            Refresh Repo Cache
           </Button>
         </Col>
       </Row>

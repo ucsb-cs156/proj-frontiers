@@ -58,6 +58,10 @@ const handlers = (projects, uploadResult) => [
     alertWithParams("DELETE", request);
     return HttpResponse.json({}, { status: 200 });
   }),
+  http.post("/api/repocache/refresh", ({ request }) => {
+    alertWithParams("POST", request);
+    return HttpResponse.json({ id: 17, status: "running" }, { status: 200 });
+  }),
 ];
 
 export const Closed = Template.bind({});
