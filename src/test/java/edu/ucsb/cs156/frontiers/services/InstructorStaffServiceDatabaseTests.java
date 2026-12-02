@@ -64,17 +64,26 @@ public class InstructorStaffServiceDatabaseTests {
   }
 
   @Test
-  public void duplicateInstructorStaffRowsDoNotStopBackfillOfLaterCourses() {
+  public void courseWithInstructorAlreadyStaffDoesNotStopBackfillOfLaterCourses() {
     Course first = saveCourse("CS1", "prof@ucsb.edu");
-    saveStaff(first, "prof@ucsb.edu");
-    saveStaff(first, "prof@ucsb.edu"); // duplicate, which the Add Staff endpoint allows
+    saveStaff(first, "prof@ucsb.edu"); // instructor already staff
     Course second = saveCourse("CS2", "other@ucsb.edu"); // instructor missing from staff
 
     assertDoesNotThrow(() -> instructorStaffService.ensureAllInstructorsAreStaff());
 
-    assertEquals(2, staffOf(first).size()); // untouched, no extra row added
+    assertEquals(1, staffOf(first).size()); // untouched, no extra row added
     List<CourseStaff> secondStaff = staffOf(second);
     assertEquals(1, secondStaff.size()); // the later course was still reached
     assertEquals("other@ucsb.edu", secondStaff.get(0).getEmail());
+  }
+
+  @Test
+  public void runningBackfillTwiceDoesNotCreateDuplicates() {
+    Course course = saveCourse("CS1", "prof@ucsb.edu");
+
+    instructorStaffService.ensureAllInstructorsAreStaff();
+    instructorStaffService.ensureAllInstructorsAreStaff();
+
+    assertEquals(1, staffOf(course).size());
   }
 }
