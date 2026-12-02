@@ -22,9 +22,10 @@ const teamProjectsFixtures = {
       repoUrl: "https://github.com/ucsb-cs156-s26/proj-dining-s26-02",
     },
   ],
+  // as GET /api/teams/all gives them, which the Teams tab also reads
   teams: [
-    { id: 11, name: "s26-01" },
-    { id: 12, name: "s26-02" },
+    { id: 11, name: "s26-01", teamMembers: [] },
+    { id: 12, name: "s26-02", teamMembers: [] },
   ],
   checkOk: {
     ok: true,
