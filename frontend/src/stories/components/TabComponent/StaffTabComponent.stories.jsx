@@ -2,6 +2,7 @@ import StaffTabComponent from "main/components/TabComponent/StaffTabComponent";
 import { currentUserFixtures } from "fixtures/currentUserFixtures";
 import { courseStaffFixtures } from "fixtures/courseStaffFixtures";
 import coursesFixtures from "fixtures/coursesFixtures";
+import { MixedResults } from "../CourseStaff/CourseStaffCSVUploadResult.stories";
 import { http, HttpResponse } from "msw";
 import { toast } from "react-toastify";
 import { expect, userEvent, within } from "storybook/test";
@@ -93,7 +94,7 @@ function staffStory(initialStaff, args = {}) {
               ? 0
               : 1;
             if (created) members = [...members, structuredClone(importedStaff)];
-            return HttpResponse.json({ created, updated: 0, rejected: [] });
+            return HttpResponse.json({ count: created, errors: [] });
           }),
           http.put("/api/coursestaff", ({ request }) => {
             const params = new URL(request.url).searchParams;
@@ -191,3 +192,37 @@ export const NonInstructor = staffStory(staff, {
   currentUser: currentUserFixtures.userOnly,
   isInstructor: false,
 });
+
+const csvHandlers = (result, status = 200) => [
+  http.get("/api/coursestaff/course", () =>
+    HttpResponse.json(courseStaffFixtures.threeStaff),
+  ),
+  http.get("/api/courses/emails", () => HttpResponse.text("staff@example.com")),
+  http.post("/api/coursestaff/upload/csv", () =>
+    HttpResponse.json(result, { status }),
+  ),
+];
+
+export const CsvMixedResults = {
+  parameters: { msw: csvHandlers(MixedResults.args.result) },
+};
+
+export const CsvAllValid = {
+  parameters: { msw: csvHandlers({ count: 2, errors: [] }) },
+};
+
+export const CsvAllRejected = {
+  parameters: { msw: csvHandlers({ ...MixedResults.args.result, count: 0 }) },
+};
+
+export const CsvInvalidFile = {
+  parameters: {
+    msw: csvHandlers(
+      {
+        message:
+          "CSV headers do not match expected format. Expected: firstName,lastName,email",
+      },
+      400,
+    ),
+  },
+};
