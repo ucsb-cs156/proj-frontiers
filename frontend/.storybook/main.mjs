@@ -4,6 +4,7 @@ const config = {
   addons: [
     "@storybook/addon-links",
     "@storybook/addon-docs",
+    "@storybook/addon-a11y",
     "msw-storybook-addon",
     "storybook-addon-remix-react-router",
   ],
