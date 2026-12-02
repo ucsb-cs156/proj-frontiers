@@ -272,13 +272,17 @@ export default function InstructorCourseShowPage({
             testIdPrefix={testId}
             currentUser={currentUser}
             canManageTeams={canManageTeams}
+            highlightedTeamId={searchParams.get("team")}
           />
         </Tab>
         {showTeamProjectsTab && (
+          // mounted when first shown, so that nothing on it, such as the
+          // statistics from GitHub, is loaded until it is
           <Tab
             eventKey={"team-projects"}
             title={"Team Projects"}
             className="pt-2"
+            mountOnEnter={true}
           >
             <TeamProjectsTabComponent
               courseId={courseId}

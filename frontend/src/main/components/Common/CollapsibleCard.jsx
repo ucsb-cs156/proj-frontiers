@@ -2,30 +2,7 @@ import React, { useId, useState } from "react";
 import { Card } from "react-bootstrap";
 import { BsChevronDown, BsChevronRight } from "react-icons/bs";
 
-// Local storage can be unavailable (for example, blocked by browser settings);
-// remembering whether a card is open is a convenience, so that is never
-// treated as an error.
-function getStoredOpen(storageKey, defaultOpen) {
-  if (storageKey) {
-    try {
-      const stored = window.localStorage.getItem(storageKey);
-      if (stored === "true" || stored === "false") {
-        return stored === "true";
-      }
-    } catch {
-      // ignored; see above
-    }
-  }
-  return defaultOpen;
-}
-
-function storeOpen(storageKey, open) {
-  try {
-    window.localStorage.setItem(storageKey, String(open));
-  } catch {
-    // ignored; see above
-  }
-}
+import { getStoredOpen, storeOpen } from "main/utils/collapsibleCardUtils";
 
 /**
  * A card whose body can be closed, and opened again, by clicking anywhere on
@@ -55,6 +32,10 @@ function storeOpen(storageKey, open) {
  * in the browser's local storage, so that the card is opened or closed as it
  * was left the next time the page is shown. Until the card has been opened or
  * closed, defaultOpen applies.
+ * onOpenChange: if given, called with true or false each time the card is
+ * opened or closed, e.g. to load what the card shows only once it is open.
+ * A card that needs to know whether it starts out open can find out with
+ * getStoredOpen(storageKey, defaultOpen), as the card itself does.
  */
 export default function CollapsibleCard({
   title,
@@ -63,6 +44,7 @@ export default function CollapsibleCard({
   className,
   testId = "CollapsibleCard",
   storageKey,
+  onOpenChange,
 }) {
   const [open, setOpen] = useState(() =>
     getStoredOpen(storageKey, defaultOpen),
@@ -72,6 +54,9 @@ export default function CollapsibleCard({
     setOpen(nowOpen);
     if (storageKey) {
       storeOpen(storageKey, nowOpen);
+    }
+    if (onOpenChange) {
+      onOpenChange(nowOpen);
     }
   };
   const id = useId();
