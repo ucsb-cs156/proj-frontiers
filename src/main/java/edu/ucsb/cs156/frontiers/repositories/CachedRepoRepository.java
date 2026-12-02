@@ -2,6 +2,7 @@ package edu.ucsb.cs156.frontiers.repositories;
 
 import edu.ucsb.cs156.frontiers.entities.CachedRepo;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -12,6 +13,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface CachedRepoRepository extends JpaRepository<CachedRepo, Long> {
   List<CachedRepo> findByCourseId(Long courseId);
+
+  Optional<CachedRepo> findByCourseIdAndGithubRepoId(Long courseId, Long githubRepoId);
 
   List<CachedRepo> findTop20ByCourseIdAndRepoNameStartingWithIgnoreCaseOrderByRepoNameAsc(
       Long courseId, String prefix);
