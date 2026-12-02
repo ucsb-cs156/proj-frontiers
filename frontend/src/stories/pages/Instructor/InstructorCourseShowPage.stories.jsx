@@ -1,6 +1,7 @@
 import { apiCurrentUserFixtures } from "fixtures/currentUserFixtures";
 import { systemInfoFixtures } from "fixtures/systemInfoFixtures";
 import { http, HttpResponse } from "msw";
+import MockDate from "mockdate";
 
 import {
   withRouter,
@@ -16,8 +17,11 @@ import { showOrganizationAgeWarning } from "fixtures/courseWarningFixtures";
 import { jobsByCourseFixtures } from "fixtures/jobsByCourseFixtures";
 import { sectionsFixtures } from "fixtures/sectionsFixtures";
 import { dokkuAccountTranslationsFixtures } from "fixtures/dokkuAccountTranslationsFixtures";
+import { dokkuAdminEmailsFixtures } from "fixtures/dokkuAdminEmailsFixtures";
+import { dokkuTeamAppsFixtures } from "fixtures/dokkuTeamAppsFixtures";
+import { dokkuTeamHostsFixtures } from "fixtures/dokkuTeamHostsFixtures";
 import { newAssignmentsFixtures } from "fixtures/newAssignmentsFixtures";
-import { apiKeysFixtures } from "fixtures/apiKeysFixtures";
+import { apiKeysFixtures, apiKeysFixturesNow } from "fixtures/apiKeysFixtures";
 
 export default {
   title: "pages/Instructor/InstructorCourseShowPage",
@@ -62,9 +66,23 @@ const basicHandlers = [
       status: 200,
     });
   }),
+  http.get("/api/teams/all", () => {
+    return HttpResponse.json(teamsFixtures.teams, { status: 200 });
+  }),
   http.get("/api/courses/emails", ({ request }) => {
     const format = new URL(request.url).searchParams.get("format");
-    const emails = courseStaff.map((staff) => staff.email);
+    const type = new URL(request.url).searchParams.get("type");
+    const team = new URL(request.url).searchParams.get("team");
+    const studentEmails = team
+      ? []
+      : rosterStudents.map((student) => student.email);
+    const staffEmails = team ? [] : courseStaff.map((staff) => staff.email);
+    const emails =
+      type === "ALL"
+        ? studentEmails.concat(staffEmails)
+        : type === "STAFF"
+          ? staffEmails
+          : studentEmails;
     return HttpResponse.text(
       format === "COMMA_SEPARATED" ? emails.join(",") : emails.join("\r\n"),
       { status: 200 },
@@ -203,7 +221,7 @@ ExampleCourseThreeStudentsThreeStaff.parameters = {
         return HttpResponse.json([], { status: 200 });
       }),
       http.get("/api/teams/all", () => {
-        return HttpResponse.json(teamsFixtures.threeTeams, { status: 200 });
+        return HttpResponse.json(teamsFixtures.teams, { status: 200 });
       }),
       http.get("/api/jobs/course", () => {
         return HttpResponse.json([], { status: 200 });
@@ -236,7 +254,7 @@ ExampleWithOrganizationAgeWarning.parameters = {
         return HttpResponse.json([], { status: 200 });
       }),
       http.get("/api/teams/all", () => {
-        return HttpResponse.json(teamsFixtures.threeTeams, { status: 200 });
+        return HttpResponse.json(teamsFixtures.teams, { status: 200 });
       }),
       http.get("/api/courses/warnings/7", () =>
         HttpResponse.json(showOrganizationAgeWarning),
@@ -272,7 +290,7 @@ ExampleCourseThreeStudentsThreeStaffsThreeJobs.parameters = {
         return HttpResponse.json([], { status: 200 });
       }),
       http.get("/api/teams/all", () => {
-        return HttpResponse.json(teamsFixtures.threeTeams, { status: 200 });
+        return HttpResponse.json(teamsFixtures.teams, { status: 200 });
       }),
       http.get("/api/jobs/course", ({ request }) => {
         const url = new URL(request.url);
@@ -384,6 +402,46 @@ ExampleCourseWithDokkuTab.parameters = {
           status: 200,
         });
       }),
+      http.get("/api/dokku/hosts", () => {
+        return HttpResponse.json(dokkuTeamHostsFixtures.threeTeams, {
+          status: 200,
+        });
+      }),
+      http.get("/api/dokku/teamapps", () => {
+        return HttpResponse.json(dokkuTeamAppsFixtures.threeTeamApps, {
+          status: 200,
+        });
+      }),
+      http.get("/api/dokku/adminemails", () => {
+        return HttpResponse.json(dokkuAdminEmailsFixtures.fourApps, {
+          status: 200,
+        });
+      }),
+      http.put("/api/dokku/hosts", async ({ request }) => {
+        const body = await request.text();
+        window.alert(
+          `Would have made HTTP request: ${request.method} ${request.url} with body:\n${body}`,
+        );
+        return HttpResponse.json(dokkuTeamHostsFixtures.threeTeams, {
+          status: 200,
+        });
+      }),
+      http.all("/api/dokku/teamapps", ({ request }) => {
+        window.alert(
+          `Would have made HTTP request: ${request.method} ${request.url}`,
+        );
+        return HttpResponse.json(dokkuTeamAppsFixtures.oneTeamApp[0], {
+          status: 200,
+        });
+      }),
+      http.post("/api/dokku/teamapps/upload/csv", ({ request }) => {
+        window.alert(
+          `Would have made HTTP request: ${request.method} ${request.url}`,
+        );
+        return HttpResponse.json(dokkuTeamAppsFixtures.uploadAllAccepted, {
+          status: 200,
+        });
+      }),
       http.put("/api/dokku/users_list_header", async ({ request }) => {
         const body = await request.text();
         window.alert(
@@ -416,6 +474,12 @@ ExampleCourseWithDokkuTab.parameters = {
 export const ExampleCourseWithApiKeysTab = Template.bind({});
 ExampleCourseWithApiKeysTab.args = {
   suppressMemoryRouter: true,
+};
+// The API Keys tab warns about keys that expire soon, counting from the
+// current date. Freeze the date so that the story looks the same every day.
+ExampleCourseWithApiKeysTab.beforeEach = () => {
+  MockDate.set(apiKeysFixturesNow);
+  return () => MockDate.reset();
 };
 ExampleCourseWithApiKeysTab.parameters = {
   msw: {
@@ -466,6 +530,30 @@ ExampleCourseWithApiKeysTab.parameters = {
     ],
   },
 };
+
+const catmeCourseParameters = (enabled) => ({
+  msw: {
+    handlers: [
+      ...basicHandlers,
+      http.get("/api/rosterStudents/course/7", () =>
+        HttpResponse.json(rosterStudents),
+      ),
+      http.get("/api/coursestaff/course", () => HttpResponse.json([])),
+      http.get("/api/jobs/course", () => HttpResponse.json([])),
+      http.get("/api/course/options", () =>
+        HttpResponse.json({ ENABLE_CATME: enabled }),
+      ),
+    ],
+  },
+});
+
+export const CATMEDisabled = Template.bind({});
+CATMEDisabled.args = { suppressMemoryRouter: true };
+CATMEDisabled.parameters = catmeCourseParameters(false);
+
+export const CATMEEnabled = Template.bind({});
+CATMEEnabled.args = { suppressMemoryRouter: true };
+CATMEEnabled.parameters = catmeCourseParameters(true);
 
 export const ExampleCourseWithEduDoraTab = Template.bind({});
 ExampleCourseWithEduDoraTab.args = {
