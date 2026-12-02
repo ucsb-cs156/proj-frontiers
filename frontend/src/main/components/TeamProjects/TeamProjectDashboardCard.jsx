@@ -96,6 +96,8 @@ export default function TeamProjectDashboardCard({
       row.original.error ? <NotAvailable /> : getValue(),
   });
 
+  // Team and repository names are kept on one line; otherwise a narrow column
+  // breaks names like s26-01 at the hyphen.
   const columns = [
     {
       header: "Team",
@@ -104,6 +106,7 @@ export default function TeamProjectDashboardCard({
       cell: ({ row }) => (
         <Link
           to={teamsTabLink(row.original.teamId)}
+          className="text-nowrap"
           data-testid={`${testIdPrefix}-table-cell-row-${row.index}-col-teamName-link`}
         >
           {row.original.teamName}
@@ -119,6 +122,7 @@ export default function TeamProjectDashboardCard({
           href={row.original.repoUrl}
           target="_blank"
           rel="noopener noreferrer"
+          className="text-nowrap"
           data-testid={`${testIdPrefix}-table-cell-row-${row.index}-col-repoName-link`}
         >
           {row.original.repoName}

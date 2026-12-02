@@ -222,6 +222,7 @@ describe("TeamProjectDashboardCard tests", () => {
       `${prefix}-table-cell-row-2-col-teamName-link`,
     );
     expect(link).toHaveTextContent("s26-02");
+    expect(link).toHaveClass("text-nowrap");
     expect(link).toHaveAttribute(
       "href",
       "/instructor/courses/7?tab=teams&team=12",
@@ -235,6 +236,7 @@ describe("TeamProjectDashboardCard tests", () => {
       `${prefix}-table-cell-row-0-col-repoName-link`,
     );
     expect(link).toHaveTextContent("proj-courses-s26-01");
+    expect(link).toHaveClass("text-nowrap");
     expect(link).toHaveAttribute(
       "href",
       "https://github.com/ucsb-cs156-s26/proj-courses-s26-01",
