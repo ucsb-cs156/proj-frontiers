@@ -18,6 +18,7 @@ import edu.ucsb.cs156.frontiers.services.TeamProjectGithubService;
 import edu.ucsb.cs156.frontiers.services.TeamProjectGithubService.TeamRepoCheck;
 import edu.ucsb.cs156.frontiers.services.TeamProjectStatsService;
 import edu.ucsb.cs156.frontiers.services.TeamProjectStatsService.CiStatus;
+import edu.ucsb.cs156.frontiers.services.TeamProjectStatsService.MemberStats;
 import edu.ucsb.cs156.frontiers.services.TeamProjectStatsService.RepoRequest;
 import edu.ucsb.cs156.frontiers.services.TeamProjectStatsService.RepoStats;
 import io.swagger.v3.oas.annotations.Operation;
@@ -145,6 +146,63 @@ public class TeamProjectsController extends ApiController {
   public record StudentTeamProjects(Long teamId, String teamName, List<TeamProjectRow> projects) {}
 
   /**
+   * One member of a team, on a row of the Team Project Dashboard: who they are, and their own
+   * statistics in the row's repository.
+   *
+   * @param githubLogin their GitHub login, or null if they have not linked a GitHub account
+   * @param firstName their given name
+   * @param lastName their family name
+   * @param openPullRequests the number of open pull requests that they opened; null if it is not
+   *     known, because they have no GitHub login or GitHub did not give the repository
+   * @param mergedPullRequests the number of merged pull requests that they opened; null if not
+   *     known
+   * @param codeReviews the number of code reviews that they wrote; null if not known
+   * @param points the sum of the points labels of the merged pull requests that they opened; null
+   *     if not known
+   */
+  public record MemberRow(
+      String githubLogin,
+      String firstName,
+      String lastName,
+      Integer openPullRequests,
+      Integer mergedPullRequests,
+      Integer codeReviews,
+      Integer points) {
+    /**
+     * A member, without statistics.
+     *
+     * @param githubLogin their GitHub login, or null
+     * @param firstName their given name
+     * @param lastName their family name
+     * @return the member row
+     */
+    public static MemberRow of(String githubLogin, String firstName, String lastName) {
+      return new MemberRow(githubLogin, firstName, lastName, null, null, null, null);
+    }
+
+    /**
+     * This member, with their statistics in a repository, if it has them.
+     *
+     * @param stats the statistics of the repository
+     * @return the member row with their statistics, or this one if there are none
+     */
+    public MemberRow withStats(RepoStats stats) {
+      MemberStats memberStats = githubLogin == null ? null : stats.memberStats().get(githubLogin);
+      if (memberStats == null) {
+        return this;
+      }
+      return new MemberRow(
+          githubLogin,
+          firstName,
+          lastName,
+          memberStats.openPullRequests(),
+          memberStats.mergedPullRequests(),
+          memberStats.codeReviews(),
+          memberStats.points());
+    }
+  }
+
+  /**
    * One row of the Team Project Dashboard: a team project, with statistics about its repository
    * from GitHub.
    *
@@ -159,6 +217,7 @@ public class TeamProjectsController extends ApiController {
    * @param teamCodeReviews the number of code reviews by members of the team
    * @param points the sum of the points labels of the merged pull requests
    * @param error why there are no statistics, or null if there are
+   * @param members the members of the team, sorted by name, each with their own statistics
    */
   public record DashboardRow(
       Long id,
@@ -171,15 +230,17 @@ public class TeamProjectsController extends ApiController {
       int mergedPullRequests,
       int teamCodeReviews,
       int points,
-      String error) {
+      String error,
+      List<MemberRow> members) {
     /**
-     * Puts a team project's row and its statistics together.
+     * Puts a team project's row, the statistics of its repository and its team's members together.
      *
      * @param row the row of the team project
      * @param stats the statistics of its repository
+     * @param members the members of its team, without statistics
      * @return the dashboard row
      */
-    public static DashboardRow from(TeamProjectRow row, RepoStats stats) {
+    public static DashboardRow from(TeamProjectRow row, RepoStats stats, List<MemberRow> members) {
       return new DashboardRow(
           row.id(),
           row.teamId(),
@@ -191,7 +252,8 @@ public class TeamProjectsController extends ApiController {
           stats.mergedPullRequests(),
           stats.teamCodeReviews(),
           stats.points(),
-          stats.error());
+          stats.error(),
+          members.stream().map(member -> member.withStats(stats)).toList());
     }
   }
 
@@ -261,7 +323,8 @@ public class TeamProjectsController extends ApiController {
 
   /**
    * The Team Project Dashboard: every team project of a course, with statistics about its
-   * repository from GitHub. GitHub is asked each time; with no team projects, it is not asked.
+   * repository from GitHub, for the whole team and for each member. GitHub is asked each time; with
+   * no team projects, it is not asked.
    *
    * @param courseId the id of the course
    * @return one row per team project, sorted by team name and then by repository name
@@ -275,8 +338,9 @@ public class TeamProjectsController extends ApiController {
           "For each team project: the CI status of the repository's default branch, its numbers of"
               + " open and merged pull requests, the number of code reviews by members of the team,"
               + " and the sum of the points labels (color #FBCA04, named with a whole number) of"
-              + " its merged pull requests. A repository that GitHub does not give has an error"
-              + " instead.")
+              + " its merged pull requests; and the team's members, each with the same numbers for"
+              + " the pull requests they opened and the reviews they wrote. A repository that"
+              + " GitHub does not give has an error instead.")
   @PreAuthorize("@CourseSecurity.hasManagePermissions(#root, #courseId)")
   @GetMapping("/dashboard")
   public List<DashboardRow> getDashboard(@Parameter(name = "courseId") @RequestParam Long courseId)
@@ -621,23 +685,51 @@ public class TeamProjectsController extends ApiController {
     };
   }
 
+  /** Members by given name, then by family name, ignoring case; a missing name sorts last. */
+  private static final Comparator<MemberRow> BY_NAME =
+      Comparator.comparing(
+              MemberRow::firstName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+          .thenComparing(MemberRow::lastName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
+
   /**
-   * The GitHub logins of the members of a team, whose code reviews count on the dashboard. The
-   * members of a staff team are the course staff. Members who have not linked a GitHub account are
-   * left out.
+   * The members of a team, as the dashboard lists them, without statistics. The members of a staff
+   * team are the course staff.
    *
    * @param course the course of the team
    * @param team the team
-   * @return the GitHub logins of its members
+   * @return its members, sorted by name
    */
-  static Set<String> githubLogins(Course course, Team team) {
-    Stream<String> logins =
+  static List<MemberRow> members(Course course, Team team) {
+    Stream<MemberRow> members =
         Boolean.TRUE.equals(team.getIsStaffTeam())
             ? Objects.requireNonNullElse(course.getCourseStaff(), List.<CourseStaff>of()).stream()
-                .map(CourseStaff::getGithubLogin)
+                .map(
+                    staff ->
+                        MemberRow.of(
+                            staff.getGithubLogin(), staff.getFirstName(), staff.getLastName()))
             : Objects.requireNonNullElse(team.getTeamMembers(), List.<TeamMember>of()).stream()
-                .map(member -> member.getRosterStudent().getGithubLogin());
-    return logins.filter(Objects::nonNull).collect(Collectors.toSet());
+                .map(TeamMember::getRosterStudent)
+                .map(
+                    student ->
+                        MemberRow.of(
+                            student.getGithubLogin(),
+                            student.getFirstName(),
+                            student.getLastName()));
+    return members.sorted(BY_NAME).toList();
+  }
+
+  /**
+   * The GitHub logins of members of a team, whose code reviews count on the dashboard. Members who
+   * have not linked a GitHub account are left out.
+   *
+   * @param members the members of the team
+   * @return their GitHub logins
+   */
+  static Set<String> githubLogins(List<MemberRow> members) {
+    return members.stream()
+        .map(MemberRow::githubLogin)
+        .filter(Objects::nonNull)
+        .collect(Collectors.toSet());
   }
 
   /**
@@ -646,18 +738,18 @@ public class TeamProjectsController extends ApiController {
    */
   private List<DashboardRow> dashboardRows(Course course, List<TeamProject> projects)
       throws JsonProcessingException, NoSuchAlgorithmException, InvalidKeySpecException {
-    List<RepoStats> stats =
-        teamProjectStatsService.statsFor(
-            course,
-            projects.stream()
-                .map(
-                    project ->
-                        new RepoRequest(
-                            project.getRepoName(), githubLogins(course, project.getTeam())))
-                .toList());
+    List<List<MemberRow>> members =
+        projects.stream().map(project -> members(course, project.getTeam())).toList();
+    List<RepoRequest> requests = new ArrayList<>();
+    for (int i = 0; i < projects.size(); i++) {
+      requests.add(new RepoRequest(projects.get(i).getRepoName(), githubLogins(members.get(i))));
+    }
+    List<RepoStats> stats = teamProjectStatsService.statsFor(course, requests);
     List<DashboardRow> rows = new ArrayList<>();
     for (int i = 0; i < projects.size(); i++) {
-      rows.add(DashboardRow.from(TeamProjectRow.from(projects.get(i), course), stats.get(i)));
+      rows.add(
+          DashboardRow.from(
+              TeamProjectRow.from(projects.get(i), course), stats.get(i), members.get(i)));
     }
     return rows;
   }

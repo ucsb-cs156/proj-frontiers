@@ -15,10 +15,12 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import edu.ucsb.cs156.frontiers.entities.Course;
 import edu.ucsb.cs156.frontiers.services.TeamProjectStatsService.CiStatus;
+import edu.ucsb.cs156.frontiers.services.TeamProjectStatsService.MemberStats;
 import edu.ucsb.cs156.frontiers.services.TeamProjectStatsService.RepoRequest;
 import edu.ucsb.cs156.frontiers.services.TeamProjectStatsService.RepoStats;
 import edu.ucsb.cs156.frontiers.testconfig.TestConfig;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.IntStream;
 import org.hamcrest.Matchers;
@@ -52,11 +54,17 @@ public class TeamProjectStatsServiceTests {
     when(jwtService.getInstallationToken(eq(course))).thenReturn("the-token");
   }
 
-  /** A pull request, as GitHub gives it in the query. */
-  private static String pullRequest(boolean merged, String labels, String reviewers) {
+  /**
+   * A pull request, as GitHub gives it in the query.
+   *
+   * @param state OPEN, CLOSED or MERGED
+   * @param author the login of the user who opened it, or null for a deleted user
+   */
+  private static String pullRequest(String state, String author, String labels, String reviewers) {
+    String authorJson = author == null ? "null" : "{\"login\": \"%s\"}".formatted(author);
     return """
-        {"merged": %s, "labels": {"nodes": [%s]}, "reviews": {"nodes": [%s]}}"""
-        .formatted(merged, labels, reviewers);
+        {"state": "%s", "author": %s, "labels": {"nodes": [%s]}, "reviews": {"nodes": [%s]}}"""
+        .formatted(state, authorJson, labels, reviewers);
   }
 
   private static String label(String name, String color) {
@@ -107,21 +115,30 @@ public class TeamProjectStatsServiceTests {
             page(
                 false,
                 "c1",
-                // merged: its points labels count, whatever the case of the color, and its
-                // label that is not a number, and its label of another color, do not
+                // merged, by a member whose login is in another case: its points labels count,
+                // whatever the case of the color, and its label that is not a number, and its
+                // label of another color, do not
                 pullRequest(
-                    true,
+                    "MERGED",
+                    "Alice-GH",
                     String.join(
                         ",",
                         label("3", "fbca04"),
                         label(" 2 ", "FBCA04"),
                         label("big", "fbca04"),
                         label("5", "d73a4a")),
-                    String.join(",", reviewBy("Alice-GH"), reviewBy("outsider"))),
-                // not merged: its points label does not count, but its reviews do
-                pullRequest(false, label("8", "fbca04"), reviewBy("bob-gh")),
-                // a review by a deleted user has no author
-                pullRequest(true, "", "{\"author\": null}")));
+                    String.join(",", reviewBy("bob-gh"), reviewBy("outsider"))),
+                // open: its points label does not count, but its reviews do
+                pullRequest("OPEN", "bob-gh", label("8", "fbca04"), reviewBy("ALICE-GH")),
+                // merged, by a deleted user: its points count for the team only; a review by a
+                // deleted user has no author
+                pullRequest("MERGED", null, label("1", "fbca04"), "{\"author\": null}"),
+                // closed without being merged: counts for no one
+                pullRequest("CLOSED", "alice-gh", label("4", "fbca04"), ""),
+                // by someone who is not on the team: only the merged one's points count, for the
+                // team
+                pullRequest("OPEN", "outsider", "", reviewBy("alice-gh")),
+                pullRequest("MERGED", "outsider", label("2", "fbca04"), "")));
     String response =
         """
         {"data": {"r0": %s, "r1": null},
@@ -152,19 +169,35 @@ public class TeamProjectStatsServiceTests {
         service.statsFor(
             course,
             List.of(
-                new RepoRequest("proj-a", Set.of("alice-gh", "BOB-GH")),
+                new RepoRequest("proj-a", Set.of("alice-gh", "BOB-GH", "carol-gh")),
                 new RepoRequest("proj-gone", Set.of("alice-gh"))));
 
     mockServer.verify();
     assertEquals(
         List.of(
-            new RepoStats(CiStatus.SUCCESS, 2, 3, 2, 5, null),
+            new RepoStats(
+                CiStatus.SUCCESS,
+                2,
+                3,
+                3,
+                8,
+                // keyed by the logins as they were asked for
+                Map.of(
+                    "alice-gh",
+                    new MemberStats(0, 1, 2, 5),
+                    "BOB-GH",
+                    new MemberStats(1, 0, 1, 0),
+                    // a member who did nothing is still there
+                    "carol-gh",
+                    new MemberStats(0, 0, 0, 0)),
+                null),
             new RepoStats(
                 null,
                 0,
                 0,
                 0,
                 0,
+                Map.of(),
                 "Repository ucsb-cs156-s26/proj-gone was not found on GitHub, or the GitHub app"
                     + " cannot read it.")),
         stats);
@@ -174,11 +207,20 @@ public class TeamProjectStatsServiceTests {
   public void a_repository_with_more_than_one_page_of_pull_requests_is_asked_for_the_rest()
       throws Exception {
     String firstPage =
-        page(true, "cursor-1", pullRequest(true, label("1", "fbca04"), reviewBy("alice-gh")));
+        page(
+            true,
+            "cursor-1",
+            pullRequest("MERGED", "alice-gh", label("1", "fbca04"), reviewBy("alice-gh")));
     String secondPage =
-        page(true, "cursor-2", pullRequest(true, label("10", "fbca04"), reviewBy("alice-gh")));
+        page(
+            true,
+            "cursor-2",
+            pullRequest("MERGED", "alice-gh", label("10", "fbca04"), reviewBy("alice-gh")));
     String thirdPage =
-        page(false, "cursor-3", pullRequest(true, label("100", "fbca04"), reviewBy("alice-gh")));
+        page(
+            false,
+            "cursor-3",
+            pullRequest("MERGED", "alice-gh", label("100", "fbca04"), reviewBy("alice-gh")));
     mockServer
         .expect(requestTo(GRAPHQL_URL))
         .andRespond(
@@ -212,14 +254,27 @@ public class TeamProjectStatsServiceTests {
         service.statsFor(course, List.of(new RepoRequest("proj-a", Set.of("alice-gh"))));
 
     mockServer.verify();
-    assertEquals(List.of(new RepoStats(CiStatus.FAILURE, 0, 3, 3, 111, null)), stats);
+    assertEquals(
+        List.of(
+            new RepoStats(
+                CiStatus.FAILURE,
+                0,
+                3,
+                3,
+                111,
+                Map.of("alice-gh", new MemberStats(0, 3, 3, 111)),
+                null)),
+        stats);
   }
 
   @Test
   public void a_repository_that_goes_away_between_pages_has_no_more_pull_requests()
       throws Exception {
     String firstPage =
-        page(true, "cursor-1", pullRequest(true, label("1", "fbca04"), reviewBy("alice-gh")));
+        page(
+            true,
+            "cursor-1",
+            pullRequest("MERGED", "alice-gh", label("1", "fbca04"), reviewBy("alice-gh")));
     mockServer
         .expect(requestTo(GRAPHQL_URL))
         .andRespond(
@@ -234,7 +289,17 @@ public class TeamProjectStatsServiceTests {
         service.statsFor(course, List.of(new RepoRequest("proj-a", Set.of("alice-gh"))));
 
     mockServer.verify();
-    assertEquals(List.of(new RepoStats(CiStatus.PENDING, 1, 1, 1, 1, null)), stats);
+    assertEquals(
+        List.of(
+            new RepoStats(
+                CiStatus.PENDING,
+                1,
+                1,
+                1,
+                1,
+                Map.of("alice-gh", new MemberStats(0, 1, 1, 1)),
+                null)),
+        stats);
   }
 
   @Test
@@ -263,8 +328,8 @@ public class TeamProjectStatsServiceTests {
     mockServer.verify();
     assertEquals(
         List.of(
-            new RepoStats(CiStatus.NONE, 0, 0, 0, 0, null),
-            new RepoStats(CiStatus.NONE, 0, 0, 0, 0, null)),
+            new RepoStats(CiStatus.NONE, 0, 0, 0, 0, Map.of(), null),
+            new RepoStats(CiStatus.NONE, 0, 0, 0, 0, Map.of(), null)),
         stats);
   }
 

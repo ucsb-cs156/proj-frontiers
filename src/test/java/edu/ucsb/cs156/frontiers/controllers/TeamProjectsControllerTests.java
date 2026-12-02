@@ -22,6 +22,7 @@ import edu.ucsb.cs156.frontiers.annotations.WithInstructorCoursePermissions;
 import edu.ucsb.cs156.frontiers.annotations.WithStaffCoursePermissions;
 import edu.ucsb.cs156.frontiers.annotations.WithStudentCoursePermissions;
 import edu.ucsb.cs156.frontiers.controllers.TeamProjectsController.CheckResult;
+import edu.ucsb.cs156.frontiers.controllers.TeamProjectsController.MemberRow;
 import edu.ucsb.cs156.frontiers.controllers.TeamProjectsController.UploadResult;
 import edu.ucsb.cs156.frontiers.entities.Course;
 import edu.ucsb.cs156.frontiers.entities.CourseStaff;
@@ -39,6 +40,7 @@ import edu.ucsb.cs156.frontiers.services.TeamProjectGithubService.TeamRepoAccess
 import edu.ucsb.cs156.frontiers.services.TeamProjectGithubService.TeamRepoCheck;
 import edu.ucsb.cs156.frontiers.services.TeamProjectStatsService;
 import edu.ucsb.cs156.frontiers.services.TeamProjectStatsService.CiStatus;
+import edu.ucsb.cs156.frontiers.services.TeamProjectStatsService.MemberStats;
 import edu.ucsb.cs156.frontiers.services.TeamProjectStatsService.RepoRequest;
 import edu.ucsb.cs156.frontiers.services.TeamProjectStatsService.RepoStats;
 import edu.ucsb.cs156.frontiers.testconfig.TestConfig;
@@ -396,38 +398,63 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
 
   // ---- dashboard ----
 
-  private static TeamMember memberWithLogin(Team team, String githubLogin) {
+  private static TeamMember member(
+      Team team, String githubLogin, String firstName, String lastName) {
     return TeamMember.builder()
         .team(team)
-        .rosterStudent(RosterStudent.builder().githubLogin(githubLogin).build())
+        .rosterStudent(
+            RosterStudent.builder()
+                .githubLogin(githubLogin)
+                .firstName(firstName)
+                .lastName(lastName)
+                .build())
         .build();
   }
 
-  private static CourseStaff staffWithLogin(String githubLogin) {
-    return CourseStaff.builder().githubLogin(githubLogin).build();
+  private static CourseStaff staff(String githubLogin, String firstName, String lastName) {
+    return CourseStaff.builder()
+        .githubLogin(githubLogin)
+        .firstName(firstName)
+        .lastName(lastName)
+        .build();
   }
 
   @Test
   @WithStaffCoursePermissions
   public void staff_get_the_dashboard_with_each_projects_statistics() throws Exception {
     givenCourseExists();
-    team1.setTeamMembers(List.of(memberWithLogin(team1, "Alice-GH"), memberWithLogin(team1, null)));
+    team1.setTeamMembers(
+        List.of(
+            member(team1, "carol-gh", "Carol", "Diaz"),
+            member(team1, null, "Bob", "Jones"),
+            member(team1, "Alice-GH", "Alice", "Ng")));
     Team staffTeam =
         Team.builder().id(14L).name("s26-staff").course(course).isStaffTeam(true).build();
-    staffTeam.setTeamMembers(List.of(memberWithLogin(staffTeam, "not-counted")));
-    course.setCourseStaff(List.of(staffWithLogin("prof-gh"), staffWithLogin(null)));
+    staffTeam.setTeamMembers(List.of(member(staffTeam, "not-counted", "Not", "Counted")));
+    course.setCourseStaff(List.of(staff("prof-gh", "Pat", "Lee"), staff(null, "Sam", "Ta")));
     when(teamProjectRepository.findByTeamCourseIdOrderByTeamNameAscRepoNameAsc(eq(1L)))
         .thenReturn(List.of(project(5L, team1, "proj-a"), project(6L, staffTeam, "proj-gone")));
     when(teamProjectStatsService.statsFor(
             eq(course),
             eq(
                 List.of(
-                    new RepoRequest("proj-a", Set.of("Alice-GH")),
+                    new RepoRequest("proj-a", Set.of("Alice-GH", "carol-gh")),
                     new RepoRequest("proj-gone", Set.of("prof-gh"))))))
         .thenReturn(
             List.of(
-                new RepoStats(CiStatus.FAILURE, 2, 3, 4, 13, null),
-                new RepoStats(null, 0, 0, 0, 0, "Repository proj-gone was not found.")));
+                new RepoStats(
+                    CiStatus.FAILURE,
+                    2,
+                    3,
+                    4,
+                    13,
+                    Map.of(
+                        "Alice-GH",
+                        new MemberStats(1, 2, 3, 13),
+                        "carol-gh",
+                        new MemberStats(0, 0, 1, 0)),
+                    null),
+                new RepoStats(null, 0, 0, 0, 0, Map.of(), "Repository proj-gone was not found.")));
 
     MvcResult response =
         mockMvc
@@ -435,18 +462,37 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
             .andExpect(status().isOk())
             .andReturn();
 
-    // compared with literal values, not with rows serialized by the code under test
+    // compared with literal values, not with rows serialized by the code under test; members are
+    // sorted by name, and have no numbers without a GitHub login or when GitHub did not give the
+    // repository
     String expected =
         """
         [
           {"id": 5, "teamId": 11, "teamName": "s26-01", "repoName": "proj-a",
            "repoUrl": "https://github.com/ucsb-cs156-s26/proj-a",
            "ciStatus": "FAILURE", "openPullRequests": 2, "mergedPullRequests": 3,
-           "teamCodeReviews": 4, "points": 13, "error": null},
+           "teamCodeReviews": 4, "points": 13, "error": null,
+           "members": [
+             {"githubLogin": "Alice-GH", "firstName": "Alice", "lastName": "Ng",
+              "openPullRequests": 1, "mergedPullRequests": 2, "codeReviews": 3, "points": 13},
+             {"githubLogin": null, "firstName": "Bob", "lastName": "Jones",
+              "openPullRequests": null, "mergedPullRequests": null, "codeReviews": null,
+              "points": null},
+             {"githubLogin": "carol-gh", "firstName": "Carol", "lastName": "Diaz",
+              "openPullRequests": 0, "mergedPullRequests": 0, "codeReviews": 1, "points": 0}
+           ]},
           {"id": 6, "teamId": 14, "teamName": "s26-staff", "repoName": "proj-gone",
            "repoUrl": "https://github.com/ucsb-cs156-s26/proj-gone",
            "ciStatus": null, "openPullRequests": 0, "mergedPullRequests": 0,
-           "teamCodeReviews": 0, "points": 0, "error": "Repository proj-gone was not found."}
+           "teamCodeReviews": 0, "points": 0, "error": "Repository proj-gone was not found.",
+           "members": [
+             {"githubLogin": "prof-gh", "firstName": "Pat", "lastName": "Lee",
+              "openPullRequests": null, "mergedPullRequests": null, "codeReviews": null,
+              "points": null},
+             {"githubLogin": null, "firstName": "Sam", "lastName": "Ta",
+              "openPullRequests": null, "mergedPullRequests": null, "codeReviews": null,
+              "points": null}
+           ]}
         ]
         """;
     assertEquals(
@@ -504,29 +550,65 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
   }
 
   @Test
-  public void the_github_logins_of_a_team_are_those_of_its_members_who_have_one() {
+  public void the_members_of_a_team_are_its_students_sorted_by_given_then_family_name() {
     team1.setTeamMembers(
         List.of(
-            memberWithLogin(team1, "alice-gh"),
-            memberWithLogin(team1, null),
-            memberWithLogin(team1, "bob-gh")));
-    assertEquals(Set.of("alice-gh", "bob-gh"), TeamProjectsController.githubLogins(course, team1));
+            member(team1, "zoe-gh", "zoe", "Adams"),
+            member(team1, "bob2-gh", "Bob", "Smith"),
+            member(team1, null, null, "Nameless"),
+            member(team1, "ann2-gh", "Ann", null),
+            member(team1, "bob1-gh", "bob", "jones"),
+            member(team1, "ann1-gh", "Ann", "Lee")));
+    // case is ignored, and a missing name sorts last
+    assertEquals(
+        List.of(
+            MemberRow.of("ann1-gh", "Ann", "Lee"),
+            MemberRow.of("ann2-gh", "Ann", null),
+            MemberRow.of("bob1-gh", "bob", "jones"),
+            MemberRow.of("bob2-gh", "Bob", "Smith"),
+            MemberRow.of("zoe-gh", "zoe", "Adams"),
+            MemberRow.of(null, null, "Nameless")),
+        TeamProjectsController.members(course, team1));
+  }
+
+  @Test
+  public void the_members_of_a_staff_team_are_the_course_staff() {
+    Team staffTeam =
+        Team.builder().id(14L).name("s26-staff").course(course).isStaffTeam(true).build();
+    staffTeam.setTeamMembers(List.of(member(staffTeam, "not-counted", "Not", "Counted")));
+    course.setCourseStaff(List.of(staff("ta-gh", "Sam", "Ta"), staff("prof-gh", "Pat", "Lee")));
+    assertEquals(
+        List.of(MemberRow.of("prof-gh", "Pat", "Lee"), MemberRow.of("ta-gh", "Sam", "Ta")),
+        TeamProjectsController.members(course, staffTeam));
   }
 
   @Test
   public void a_team_whose_kind_is_not_set_is_not_a_staff_team() {
     team1.setIsStaffTeam(null);
-    team1.setTeamMembers(List.of(memberWithLogin(team1, "alice-gh")));
-    course.setCourseStaff(List.of(staffWithLogin("prof-gh")));
-    assertEquals(Set.of("alice-gh"), TeamProjectsController.githubLogins(course, team1));
+    team1.setTeamMembers(List.of(member(team1, "alice-gh", "Alice", "Ng")));
+    course.setCourseStaff(List.of(staff("prof-gh", "Pat", "Lee")));
+    assertEquals(
+        List.of(MemberRow.of("alice-gh", "Alice", "Ng")),
+        TeamProjectsController.members(course, team1));
   }
 
   @Test
-  public void a_team_or_course_staff_not_yet_loaded_has_no_github_logins() {
+  public void a_team_or_course_staff_not_yet_loaded_has_no_members() {
     Team staffTeam =
         Team.builder().id(14L).name("s26-staff").course(course).isStaffTeam(true).build();
-    assertEquals(Set.of(), TeamProjectsController.githubLogins(course, team1));
-    assertEquals(Set.of(), TeamProjectsController.githubLogins(course, staffTeam));
+    assertEquals(List.of(), TeamProjectsController.members(course, team1));
+    assertEquals(List.of(), TeamProjectsController.members(course, staffTeam));
+  }
+
+  @Test
+  public void the_github_logins_of_members_are_those_they_have() {
+    assertEquals(
+        Set.of("alice-gh", "bob-gh"),
+        TeamProjectsController.githubLogins(
+            List.of(
+                MemberRow.of("alice-gh", "Alice", "Ng"),
+                MemberRow.of(null, "Carol", "Diaz"),
+                MemberRow.of("bob-gh", "Bob", "Jones"))));
   }
 
   // ---- a student's own team's statistics ----
@@ -539,7 +621,7 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
   @WithStudentCoursePermissions
   public void a_student_gets_the_statistics_of_their_own_teams_projects() throws Exception {
     givenCourseExists();
-    team2.setTeamMembers(List.of(memberWithLogin(team2, "carol-gh")));
+    team2.setTeamMembers(List.of(member(team2, "carol-gh", "Carol", "Diaz")));
     RosterStudent student = onTeams(team1, team2);
     when(rosterStudentRepository.findByCourseIdAndEmail(eq(1L), eq(USER_EMAIL)))
         .thenReturn(Optional.of(student));
@@ -547,7 +629,16 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
         .thenReturn(List.of(project(6L, team2, "proj-b")));
     when(teamProjectStatsService.statsFor(
             eq(course), eq(List.of(new RepoRequest("proj-b", Set.of("carol-gh"))))))
-        .thenReturn(List.of(new RepoStats(CiStatus.PENDING, 1, 2, 3, 5, null)));
+        .thenReturn(
+            List.of(
+                new RepoStats(
+                    CiStatus.PENDING,
+                    1,
+                    2,
+                    3,
+                    5,
+                    Map.of("carol-gh", new MemberStats(1, 2, 3, 5)),
+                    null)));
 
     MvcResult response =
         mockMvc.perform(studentDashboard("12")).andExpect(status().isOk()).andReturn();
@@ -558,7 +649,11 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
           {"id": 6, "teamId": 12, "teamName": "s26-02", "repoName": "proj-b",
            "repoUrl": "https://github.com/ucsb-cs156-s26/proj-b",
            "ciStatus": "PENDING", "openPullRequests": 1, "mergedPullRequests": 2,
-           "teamCodeReviews": 3, "points": 5, "error": null}
+           "teamCodeReviews": 3, "points": 5, "error": null,
+           "members": [
+             {"githubLogin": "carol-gh", "firstName": "Carol", "lastName": "Diaz",
+              "openPullRequests": 1, "mergedPullRequests": 2, "codeReviews": 3, "points": 5}
+           ]}
         ]
         """;
     assertEquals(

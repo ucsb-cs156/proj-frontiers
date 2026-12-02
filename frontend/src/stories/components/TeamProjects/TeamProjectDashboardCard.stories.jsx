@@ -3,6 +3,7 @@ import TeamProjectDashboardCard from "main/components/TeamProjects/TeamProjectDa
 import teamProjectsFixtures from "fixtures/teamProjectsFixtures";
 import { teamProjectDashboardCardStorageKey } from "main/utils/teamProjectsUtils";
 import { http, HttpResponse } from "msw";
+import { userEvent, within } from "storybook/test";
 
 export default {
   title: "components/TeamProjects/TeamProjectDashboardCard",
@@ -48,6 +49,26 @@ WithStatistics.args = {
 WithStatistics.decorators = [startsOpen];
 WithStatistics.parameters = {
   msw: dashboardReturns(teamProjectsFixtures.dashboardRows),
+};
+
+// The members of two team projects shown, as if their + buttons had been
+// clicked: one with each member's numbers, including a member with no GitHub
+// account, and one whose repository GitHub did not give.
+export const WithMembersShown = Template.bind({});
+WithMembersShown.args = {
+  courseId: 7,
+};
+WithMembersShown.decorators = [startsOpen];
+WithMembersShown.parameters = {
+  msw: dashboardReturns(teamProjectsFixtures.dashboardRows),
+};
+WithMembersShown.play = async ({ canvasElement }) => {
+  const canvas = within(canvasElement);
+  const buttons = await canvas.findAllByRole("button", {
+    name: /^Members of/,
+  });
+  await userEvent.click(buttons[0]);
+  await userEvent.click(buttons[4]);
 };
 
 export const NoTeamProjects = Template.bind({});

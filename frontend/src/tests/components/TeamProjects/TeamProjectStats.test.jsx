@@ -18,7 +18,7 @@ describe("TeamProjectStats tests", () => {
     axiosMock.resetHistory();
   });
 
-  test("has a default test id prefix, and no Team column unless asked", async () => {
+  test("has a default test id prefix, and no Team column and no members unless asked", async () => {
     axiosMock
       .onGet("/api/stats")
       .reply(200, teamProjectsFixtures.dashboardRows);
@@ -47,5 +47,12 @@ describe("TeamProjectStats tests", () => {
       screen.getByTestId("TeamProjectStats-table-header-repoName"),
     ).toBeInTheDocument();
     expect(axiosMock.history.get[0].params).toEqual({ courseId: 7 });
+    // the rows have members, but they are not shown
+    expect(
+      screen.queryByTestId("TeamProjectStats-table-header-members"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Members of/ }),
+    ).not.toBeInTheDocument();
   });
 });

@@ -8,10 +8,12 @@ import edu.ucsb.cs156.frontiers.errors.NoLinkedOrganizationException;
 import java.security.NoSuchAlgorithmException;
 import java.security.spec.InvalidKeySpecException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.TreeMap;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.graphql.client.ClientGraphQlResponse;
 import org.springframework.graphql.client.GraphQlClient;
@@ -24,7 +26,8 @@ import org.springframework.web.client.RestClient;
 /**
  * Statistics about the repositories of team projects, from the GitHub GraphQL API: the CI status of
  * the default branch, the numbers of open and merged pull requests, the number of code reviews by
- * members of the team, and the points of the merged pull requests.
+ * members of the team, and the points of the merged pull requests; and the same numbers for each
+ * member of the team, for the pull requests they opened and the reviews they wrote.
  *
  * <p>To make as few calls as practical, one query asks about up to {@link #REPOS_PER_QUERY}
  * repositories at once, with their first 100 pull requests each. Only a repository with more pull
@@ -64,6 +67,17 @@ public class TeamProjectStatsService {
   public record RepoRequest(String repoName, Set<String> teamLogins) {}
 
   /**
+   * The statistics of one member of a team in one repository.
+   *
+   * @param openPullRequests the number of open pull requests that they opened
+   * @param mergedPullRequests the number of merged pull requests that they opened
+   * @param codeReviews the number of code reviews, on any pull request, that they wrote
+   * @param points the sum of the points labels on the merged pull requests that they opened
+   */
+  public record MemberStats(
+      int openPullRequests, int mergedPullRequests, int codeReviews, int points) {}
+
+  /**
    * The statistics of one repository.
    *
    * @param ciStatus the CI status of the default branch; null if there was an error
@@ -71,6 +85,8 @@ public class TeamProjectStatsService {
    * @param mergedPullRequests the number of merged pull requests
    * @param teamCodeReviews the number of code reviews, on any pull request, by members of the team
    * @param points the sum of the points labels on the merged pull requests
+   * @param memberStats the statistics of each member of the team, keyed by their GitHub login as
+   *     given in the request; empty if there was an error
    * @param error why there are no statistics, or null if there are
    */
   public record RepoStats(
@@ -79,9 +95,10 @@ public class TeamProjectStatsService {
       int mergedPullRequests,
       int teamCodeReviews,
       int points,
+      Map<String, MemberStats> memberStats,
       String error) {
     static RepoStats error(String message) {
-      return new RepoStats(null, 0, 0, 0, 0, message);
+      return new RepoStats(null, 0, 0, 0, 0, Map.of(), message);
     }
   }
 
@@ -97,7 +114,8 @@ public class TeamProjectStatsService {
       fragment PullRequestPage on PullRequestConnection {
         pageInfo { hasNextPage endCursor }
         nodes {
-          merged
+          state
+          author { login }
           labels(first: 20) { nodes { name color } }
           reviews(first: 50, states: [APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED]) {
             nodes { author { login } }
@@ -117,7 +135,8 @@ public class TeamProjectStatsService {
       fragment PullRequestPage on PullRequestConnection {
         pageInfo { hasNextPage endCursor }
         nodes {
-          merged
+          state
+          author { login }
           labels(first: 20) { nodes { name color } }
           reviews(first: 50, states: [APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED]) {
             nodes { author { login } }
@@ -226,8 +245,9 @@ public class TeamProjectStatsService {
                 .asText()),
         node.path("openPullRequests").path("totalCount").asInt(),
         node.path("mergedPullRequests").path("totalCount").asInt(),
-        tally.reviews,
+        tally.teamCodeReviews(),
         tally.points,
+        tally.memberStats(),
         null);
   }
 
@@ -274,35 +294,78 @@ public class TeamProjectStatsService {
     }
   }
 
-  /** Counts the team's code reviews and the points of the merged pull requests. */
+  /** The counts of one member of the team, as the pull requests are read. */
+  private static class MemberTally {
+    private int openPullRequests = 0;
+    private int mergedPullRequests = 0;
+    private int codeReviews = 0;
+    private int points = 0;
+
+    MemberStats stats() {
+      return new MemberStats(openPullRequests, mergedPullRequests, codeReviews, points);
+    }
+  }
+
+  /**
+   * Counts the points of the merged pull requests, and each member's pull requests, code reviews
+   * and points. GitHub logins are matched whatever their case.
+   */
   private static class Tally {
     private final Set<String> teamLogins;
-    private int reviews = 0;
+    // by lower-case login
+    private final Map<String, MemberTally> members = new HashMap<>();
     private int points = 0;
 
     Tally(Set<String> teamLogins) {
-      this.teamLogins =
-          teamLogins.stream()
-              .map(login -> login.toLowerCase(Locale.ROOT))
-              .collect(Collectors.toSet());
+      this.teamLogins = teamLogins;
+      for (String login : teamLogins) {
+        members.put(key(login), new MemberTally());
+      }
+    }
+
+    private static String key(String login) {
+      return login.toLowerCase(Locale.ROOT);
     }
 
     void add(JsonNode pullRequests) {
       for (JsonNode pullRequest : pullRequests) {
-        if (pullRequest.path("merged").asBoolean()) {
+        String state = pullRequest.path("state").asText();
+        // null for a pull request by someone who is not on the team, or by a deleted user
+        MemberTally author = members.get(key(pullRequest.path("author").path("login").asText()));
+        if ("MERGED".equals(state)) {
+          int pullRequestPoints = 0;
           for (JsonNode label : pullRequest.path("labels").path("nodes")) {
             if (POINTS_LABEL_COLOR.equalsIgnoreCase(label.path("color").asText())) {
-              points += points(label.path("name").asText());
+              pullRequestPoints += points(label.path("name").asText());
             }
           }
+          points += pullRequestPoints;
+          if (author != null) {
+            author.mergedPullRequests++;
+            author.points += pullRequestPoints;
+          }
+        } else if ("OPEN".equals(state) && author != null) {
+          author.openPullRequests++;
         }
         for (JsonNode review : pullRequest.path("reviews").path("nodes")) {
-          String login = review.path("author").path("login").asText();
-          if (teamLogins.contains(login.toLowerCase(Locale.ROOT))) {
-            reviews++;
+          MemberTally reviewer = members.get(key(review.path("author").path("login").asText()));
+          if (reviewer != null) {
+            reviewer.codeReviews++;
           }
         }
       }
+    }
+
+    int teamCodeReviews() {
+      return members.values().stream().mapToInt(member -> member.codeReviews).sum();
+    }
+
+    Map<String, MemberStats> memberStats() {
+      Map<String, MemberStats> stats = new TreeMap<>();
+      for (String login : teamLogins) {
+        stats.put(login, members.get(key(login)).stats());
+      }
+      return stats;
     }
   }
 }
