@@ -1,0 +1,127 @@
+{ "databaseChangeLog": [
+  {
+    "changeSet": {
+      "id": "030-create-dokku-team-host-and-app-tables",
+      "author": "pconrad",
+      "changes": [
+        {
+          "createTable": {
+            "tableName": "DOKKU_TEAM_HOST",
+            "columns": [
+              {
+                "column": {
+                  "name": "ID",
+                  "type": "BIGINT",
+                  "autoIncrement": true,
+                  "constraints": {
+                    "nullable": false,
+                    "primaryKey": true,
+                    "primaryKeyName": "DOKKU_TEAM_HOST_PK"
+                  }
+                }
+              },
+              {
+                "column": {
+                  "name": "TEAM_ID",
+                  "type": "BIGINT",
+                  "constraints": {
+                    "nullable": false
+                  }
+                }
+              },
+              {
+                "column": {
+                  "name": "HOST",
+                  "type": "VARCHAR(255)",
+                  "constraints": {
+                    "nullable": false
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "addUniqueConstraint": {
+            "tableName": "DOKKU_TEAM_HOST",
+            "columnNames": "TEAM_ID",
+            "constraintName": "UK_DOKKU_TEAM_HOST_TEAM_ID"
+          }
+        },
+        {
+          "addForeignKeyConstraint": {
+            "baseTableName": "DOKKU_TEAM_HOST",
+            "baseColumnNames": "TEAM_ID",
+            "constraintName": "FK_DOKKU_TEAM_HOST_TEAM_ID",
+            "referencedTableName": "TEAM",
+            "referencedColumnNames": "ID",
+            "onDelete": "CASCADE"
+          }
+        },
+        {
+          "createTable": {
+            "tableName": "DOKKU_TEAM_APP",
+            "columns": [
+              {
+                "column": {
+                  "name": "ID",
+                  "type": "BIGINT",
+                  "autoIncrement": true,
+                  "constraints": {
+                    "nullable": false,
+                    "primaryKey": true,
+                    "primaryKeyName": "DOKKU_TEAM_APP_PK"
+                  }
+                }
+              },
+              {
+                "column": {
+                  "name": "TEAM_ID",
+                  "type": "BIGINT",
+                  "constraints": {
+                    "nullable": false
+                  }
+                }
+              },
+              {
+                "column": {
+                  "name": "APP_NAME",
+                  "type": "VARCHAR(255)",
+                  "constraints": {
+                    "nullable": false
+                  }
+                }
+              },
+              {
+                "column": {
+                  "name": "ADMIN_EMAILS",
+                  "type": "VARCHAR(255)",
+                  "constraints": {
+                    "nullable": false
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "addUniqueConstraint": {
+            "tableName": "DOKKU_TEAM_APP",
+            "columnNames": "TEAM_ID, APP_NAME",
+            "constraintName": "UK_DOKKU_TEAM_APP_TEAM_APP_NAME"
+          }
+        },
+        {
+          "addForeignKeyConstraint": {
+            "baseTableName": "DOKKU_TEAM_APP",
+            "baseColumnNames": "TEAM_ID",
+            "constraintName": "FK_DOKKU_TEAM_APP_TEAM_ID",
+            "referencedTableName": "TEAM",
+            "referencedColumnNames": "ID",
+            "onDelete": "CASCADE"
+          }
+        }
+      ]
+    }
+  }
+]}
