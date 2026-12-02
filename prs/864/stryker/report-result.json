@@ -1,5 +1,5 @@
 ---
-report_result: failed
+report_result: passed
 report_written: true
 ---
-{"result": "failed", "report_written": true, "commit": "c1de04c0356b6eae1bfe02c11a21acc70afb4e75", "run": "https://github.com/ucsb-cs156/proj-frontiers/actions/runs/46769864927"}
+{"result": "passed", "report_written": true, "commit": "406ad297559a00df91674342ab06d9cc459139d1", "run": "https://github.com/ucsb-cs156/proj-frontiers/actions/runs/46957155821"}
