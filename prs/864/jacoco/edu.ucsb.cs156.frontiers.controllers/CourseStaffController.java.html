@@ -178,7 +178,13 @@ import org.springframework.web.server.ResponseStatusException;
 <span class="fc" id="L178">    return courseStaffRepository.save(staffMember);</span>
   }
 
-  @Operation(summary = &quot;Delete a staff member&quot;)
+  /**
+   * Deletes a staff member from a course. The course's instructor cannot be deleted: trying to do
+   * so returns 400 Bad Request.
+   */
+  @Operation(
+      summary = &quot;Delete a staff member&quot;,
+      description = &quot;The instructor of the course cannot be deleted as a staff member.&quot;)
   @PreAuthorize(&quot;@CourseSecurity.hasInstructorPermissions(#root, #courseId)&quot;)
   @DeleteMapping(&quot;/delete&quot;)
   @Transactional
@@ -191,44 +197,48 @@ import org.springframework.web.server.ResponseStatusException;
           @RequestParam(defaultValue = &quot;false&quot;)
           boolean removeFromOrg)
       throws EntityNotFoundException {
-<span class="fc" id="L194">    CourseStaff staffMember =</span>
+<span class="fc" id="L200">    CourseStaff staffMember =</span>
         courseStaffRepository
-<span class="fc" id="L196">            .findById(id)</span>
-<span class="fc" id="L197">            .orElseThrow(() -&gt; new EntityNotFoundException(CourseStaff.class, id));</span>
-<span class="fc" id="L198">    Course course = staffMember.getCourse();</span>
+<span class="fc" id="L202">            .findById(id)</span>
+<span class="fc" id="L203">            .orElseThrow(() -&gt; new EntityNotFoundException(CourseStaff.class, id));</span>
+<span class="fc" id="L204">    Course course = staffMember.getCourse();</span>
 
-<span class="fc" id="L200">    boolean orgRemovalAttempted = false;</span>
-<span class="fc" id="L201">    boolean orgRemovalSuccessful = false;</span>
-<span class="fc" id="L202">    String orgRemovalErrorMessage = null;</span>
-
-    // Try to remove the course staff from the organization if they have a GitHub login
-<span class="fc bfc" id="L205" title="All 2 branches covered.">    if (staffMember.getGithubLogin() != null</span>
-<span class="fc bfc" id="L206" title="All 2 branches covered.">        &amp;&amp; course.getOrgName() != null</span>
-<span class="fc bfc" id="L207" title="All 4 branches covered.">        &amp;&amp; course.getInstallationId() != null</span>
-        &amp;&amp; removeFromOrg) {
-<span class="fc" id="L209">      orgRemovalAttempted = true;</span>
-      try {
-<span class="fc" id="L211">        organizationMemberService.removeOrganizationMember(staffMember);</span>
-<span class="fc" id="L212">        orgRemovalSuccessful = true;</span>
-<span class="fc" id="L213">      } catch (Exception e) {</span>
-<span class="fc" id="L214">        log.error(&quot;Error removing course staff from organization: {}&quot;, e.getMessage());</span>
-<span class="fc" id="L215">        orgRemovalErrorMessage = e.getMessage();</span>
-        // Continue with deletion even if organization removal fails
-<span class="fc" id="L217">      }</span>
+<span class="fc bfc" id="L206" title="All 2 branches covered.">    if (CourseStaffService.isInstructorStaff(course, staffMember)) {</span>
+<span class="fc" id="L207">      throw new IllegalArgumentException(&quot;you cannot delete the instructor as a staff member&quot;);</span>
     }
 
-<span class="fc" id="L220">    course.getCourseStaff().remove(staffMember);</span>
-<span class="fc" id="L221">    staffMember.setCourse(null);</span>
-<span class="fc" id="L222">    courseStaffRepository.delete(staffMember);</span>
+<span class="fc" id="L210">    boolean orgRemovalAttempted = false;</span>
+<span class="fc" id="L211">    boolean orgRemovalSuccessful = false;</span>
+<span class="fc" id="L212">    String orgRemovalErrorMessage = null;</span>
 
-<span class="fc bfc" id="L224" title="All 2 branches covered.">    if (!orgRemovalAttempted) {</span>
-<span class="fc" id="L225">      return ResponseEntity.ok(</span>
+    // Try to remove the course staff from the organization if they have a GitHub login
+<span class="fc bfc" id="L215" title="All 2 branches covered.">    if (staffMember.getGithubLogin() != null</span>
+<span class="fc bfc" id="L216" title="All 2 branches covered.">        &amp;&amp; course.getOrgName() != null</span>
+<span class="fc bfc" id="L217" title="All 4 branches covered.">        &amp;&amp; course.getInstallationId() != null</span>
+        &amp;&amp; removeFromOrg) {
+<span class="fc" id="L219">      orgRemovalAttempted = true;</span>
+      try {
+<span class="fc" id="L221">        organizationMemberService.removeOrganizationMember(staffMember);</span>
+<span class="fc" id="L222">        orgRemovalSuccessful = true;</span>
+<span class="fc" id="L223">      } catch (Exception e) {</span>
+<span class="fc" id="L224">        log.error(&quot;Error removing course staff from organization: {}&quot;, e.getMessage());</span>
+<span class="fc" id="L225">        orgRemovalErrorMessage = e.getMessage();</span>
+        // Continue with deletion even if organization removal fails
+<span class="fc" id="L227">      }</span>
+    }
+
+<span class="fc" id="L230">    course.getCourseStaff().remove(staffMember);</span>
+<span class="fc" id="L231">    staffMember.setCourse(null);</span>
+<span class="fc" id="L232">    courseStaffRepository.delete(staffMember);</span>
+
+<span class="fc bfc" id="L234" title="All 2 branches covered.">    if (!orgRemovalAttempted) {</span>
+<span class="fc" id="L235">      return ResponseEntity.ok(</span>
           &quot;Successfully deleted staff member and removed them from the staff roster.&quot;);
-<span class="fc bfc" id="L227" title="All 2 branches covered.">    } else if (orgRemovalSuccessful) {</span>
-<span class="fc" id="L228">      return ResponseEntity.ok(</span>
+<span class="fc bfc" id="L237" title="All 2 branches covered.">    } else if (orgRemovalSuccessful) {</span>
+<span class="fc" id="L238">      return ResponseEntity.ok(</span>
           &quot;Successfully deleted staff member and removed them from the staff roster and organization.&quot;);
     } else {
-<span class="fc" id="L231">      return ResponseEntity.ok(</span>
+<span class="fc" id="L241">      return ResponseEntity.ok(</span>
           &quot;Successfully deleted staff member but there was an error removing them from the course organization: &quot;
               + orgRemovalErrorMessage);
     }

@@ -20,6 +20,22 @@ import org.springframework.stereotype.Service;
   @Autowired private UserRepository userRepository;
 
   /**
+   * Returns true if a staff member is the course's instructor, matched by email. A course with no
+   * instructor email has no instructor staff member.
+   *
+   * &lt;p&gt;This is static so that controllers get the real check even in tests where the
+   * CourseStaffService bean is mocked.
+   *
+   * @param course the course
+   * @param staff a staff member of that course
+   * @return true if the staff member's email is the course's instructor email
+   */
+  public static boolean isInstructorStaff(Course course, CourseStaff staff) {
+<span class="fc" id="L34">    String instructorEmail = course.getInstructorEmail();</span>
+<span class="fc bfc" id="L35" title="All 4 branches covered.">    return instructorEmail != null &amp;&amp; instructorEmail.equals(staff.getEmail());</span>
+  }
+
+  /**
    * Makes sure the instructor of a course is on that course's staff list. If the instructor is
    * already a staff member, nothing happens, so this is safe to call more than once.
    *
@@ -30,27 +46,27 @@ import org.springframework.stereotype.Service;
    * @param course the course whose instructor should be on staff
    */
   public void ensureInstructorIsStaff(Course course) {
-<span class="fc" id="L33">    String instructorEmail = course.getInstructorEmail();</span>
+<span class="fc" id="L49">    String instructorEmail = course.getInstructorEmail();</span>
 
-<span class="fc bfc" id="L35" title="All 2 branches covered.">    if (courseStaffRepository.existsByEmailAndCourse(instructorEmail, course)) {</span>
-<span class="fc" id="L36">      return;</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">    if (courseStaffRepository.existsByEmailAndCourse(instructorEmail, course)) {</span>
+<span class="fc" id="L52">      return;</span>
     }
 
-<span class="fc" id="L39">    Optional&lt;User&gt; user = userRepository.findByEmail(instructorEmail);</span>
+<span class="fc" id="L55">    Optional&lt;User&gt; user = userRepository.findByEmail(instructorEmail);</span>
 
     CourseStaff instructorStaff =
-<span class="fc" id="L42">        CourseStaff.builder()</span>
-<span class="fc" id="L43">            .firstName(user.map(User::getGivenName).orElse(&quot;&quot;))</span>
-<span class="fc" id="L44">            .lastName(user.map(User::getFamilyName).orElse(&quot;&quot;))</span>
-<span class="fc" id="L45">            .email(instructorEmail)</span>
-<span class="fc" id="L46">            .course(course)</span>
-<span class="fc" id="L47">            .user(user.orElse(null))</span>
-<span class="fc" id="L48">            .orgStatus(</span>
-<span class="fc bfc" id="L49" title="All 2 branches covered.">                course.getInstallationId() != null ? OrgStatus.JOINCOURSE : OrgStatus.PENDING)</span>
-<span class="fc" id="L50">            .build();</span>
+<span class="fc" id="L58">        CourseStaff.builder()</span>
+<span class="fc" id="L59">            .firstName(user.map(User::getGivenName).orElse(&quot;&quot;))</span>
+<span class="fc" id="L60">            .lastName(user.map(User::getFamilyName).orElse(&quot;&quot;))</span>
+<span class="fc" id="L61">            .email(instructorEmail)</span>
+<span class="fc" id="L62">            .course(course)</span>
+<span class="fc" id="L63">            .user(user.orElse(null))</span>
+<span class="fc" id="L64">            .orgStatus(</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">                course.getInstallationId() != null ? OrgStatus.JOINCOURSE : OrgStatus.PENDING)</span>
+<span class="fc" id="L66">            .build();</span>
 
-<span class="fc" id="L52">    courseStaffRepository.save(instructorStaff);</span>
-<span class="fc" id="L53">    log.info(&quot;Added instructor {} as staff for course id {}&quot;, instructorEmail, course.getId());</span>
-<span class="fc" id="L54">  }</span>
+<span class="fc" id="L68">    courseStaffRepository.save(instructorStaff);</span>
+<span class="fc" id="L69">    log.info(&quot;Added instructor {} as staff for course id {}&quot;, instructorEmail, course.getId());</span>
+<span class="fc" id="L70">  }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>
