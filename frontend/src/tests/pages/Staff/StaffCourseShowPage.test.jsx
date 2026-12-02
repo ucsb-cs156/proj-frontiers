@@ -314,6 +314,7 @@ describe("StaffCourseShowPage tests", () => {
 
     test("staff get the Team Projects tab when the option is on", async () => {
       setupCourse();
+      axiosMock.onGet("/api/teamprojects").reply(200, []);
 
       renderPage();
 
@@ -324,7 +325,12 @@ describe("StaffCourseShowPage tests", () => {
         await screen.findByTestId(
           "StaffCourseShowPage-team-projects-tab-component",
         ),
-      ).toHaveTextContent("Team projects for this course will appear here.");
+      ).toContainElement(
+        screen.getByTestId("StaffCourseShowPage-set-up-team-projects-card"),
+      );
+      expect(
+        screen.getByRole("button", { name: "Set up Team Projects" }),
+      ).toBeInTheDocument();
     });
 
     test("there is no Team Projects tab when the option is off", async () => {
