@@ -4,6 +4,7 @@ import { courseStaffFixtures } from "fixtures/courseStaffFixtures";
 import coursesFixtures from "fixtures/coursesFixtures";
 import { http, HttpResponse } from "msw";
 import { toast } from "react-toastify";
+import { expect, userEvent, within } from "storybook/test";
 
 const course = { ...coursesFixtures.oneCourseWithEachStatus[0], id: 7 };
 const staff = courseStaffFixtures.threeStaff.map((member, index) => ({
@@ -115,6 +116,74 @@ function staffStory(initialStaff, args = {}) {
 }
 
 export const InstructorStaff = staffStory(staff);
+
+const existingStaff = {
+  id: 1,
+  firstName: "Casey",
+  lastName: "Reviewer",
+  email: "staff.review@example.com",
+  orgStatus: "PENDING",
+};
+let duplicateStoryStaff;
+
+export const DuplicateEmail = {
+  args: { testIdPrefix: "StaffTab" },
+  loaders: [
+    () => {
+      duplicateStoryStaff = [existingStaff];
+      return {};
+    },
+  ],
+  parameters: {
+    msw: {
+      handlers: [
+        http.get("/api/coursestaff/course", () =>
+          HttpResponse.json(duplicateStoryStaff),
+        ),
+        http.get("/api/courses/emails", () =>
+          HttpResponse.text(
+            duplicateStoryStaff.map((member) => member.email).join(","),
+          ),
+        ),
+        http.post("/api/coursestaff/post", ({ request }) => {
+          const params = new URL(request.url).searchParams;
+          const email = params.get("email").trim();
+          if (duplicateStoryStaff.some((member) => member.email === email)) {
+            return HttpResponse.json(
+              {
+                message: `${email} is already on this course's staff. Enter a different email address to add another staff member.`,
+              },
+              { status: 409 },
+            );
+          }
+          const added = {
+            id: duplicateStoryStaff.length + 1,
+            firstName: params.get("firstName"),
+            lastName: params.get("lastName"),
+            email,
+            orgStatus: "PENDING",
+          };
+          duplicateStoryStaff = [...duplicateStoryStaff, added];
+          return HttpResponse.json(added);
+        }),
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    // The modal is rendered in a portal outside the story's canvas.
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      page.getByRole("button", { name: "Add Staff Member" }),
+    );
+    await userEvent.type(page.getByLabelText("First Name"), "Casey");
+    await userEvent.type(page.getByLabelText("Last Name"), "Reviewer");
+    await userEvent.type(page.getByLabelText("Email"), existingStaff.email);
+    await userEvent.click(page.getByRole("button", { name: "Create" }));
+    await expect(page.findByRole("alert")).resolves.toHaveTextContent(
+      "staff.review@example.com is already on this course's staff.",
+    );
+  },
+};
 
 export const EmptyStaff = staffStory([]);
 
