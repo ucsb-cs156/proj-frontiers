@@ -2,8 +2,10 @@ import StaffTabComponent from "main/components/TabComponent/StaffTabComponent";
 import { currentUserFixtures } from "fixtures/currentUserFixtures";
 import { courseStaffFixtures } from "fixtures/courseStaffFixtures";
 import coursesFixtures from "fixtures/coursesFixtures";
+import { MixedResults } from "../CourseStaff/CourseStaffCSVUploadResult.stories";
 import { http, HttpResponse } from "msw";
 import { toast } from "react-toastify";
+import { expect, userEvent, within } from "storybook/test";
 
 const course = { ...coursesFixtures.oneCourseWithEachStatus[0], id: 7 };
 const staff = courseStaffFixtures.threeStaff.map((member, index) => ({
@@ -92,7 +94,7 @@ function staffStory(initialStaff, args = {}) {
               ? 0
               : 1;
             if (created) members = [...members, structuredClone(importedStaff)];
-            return HttpResponse.json({ created, updated: 0, rejected: [] });
+            return HttpResponse.json({ count: created, errors: [] });
           }),
           http.put("/api/coursestaff", ({ request }) => {
             const params = new URL(request.url).searchParams;
@@ -116,9 +118,111 @@ function staffStory(initialStaff, args = {}) {
 
 export const InstructorStaff = staffStory(staff);
 
+const existingStaff = {
+  id: 1,
+  firstName: "Casey",
+  lastName: "Reviewer",
+  email: "staff.review@example.com",
+  orgStatus: "PENDING",
+};
+let duplicateStoryStaff;
+
+export const DuplicateEmail = {
+  args: { testIdPrefix: "StaffTab" },
+  loaders: [
+    () => {
+      duplicateStoryStaff = [existingStaff];
+      return {};
+    },
+  ],
+  parameters: {
+    msw: {
+      handlers: [
+        http.get("/api/coursestaff/course", () =>
+          HttpResponse.json(duplicateStoryStaff),
+        ),
+        http.get("/api/courses/emails", () =>
+          HttpResponse.text(
+            duplicateStoryStaff.map((member) => member.email).join(","),
+          ),
+        ),
+        http.post("/api/coursestaff/post", ({ request }) => {
+          const params = new URL(request.url).searchParams;
+          const email = params.get("email").trim();
+          if (duplicateStoryStaff.some((member) => member.email === email)) {
+            return HttpResponse.json(
+              {
+                message: `${email} is already on this course's staff. Enter a different email address to add another staff member.`,
+              },
+              { status: 409 },
+            );
+          }
+          const added = {
+            id: duplicateStoryStaff.length + 1,
+            firstName: params.get("firstName"),
+            lastName: params.get("lastName"),
+            email,
+            orgStatus: "PENDING",
+          };
+          duplicateStoryStaff = [...duplicateStoryStaff, added];
+          return HttpResponse.json(added);
+        }),
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    // The modal is rendered in a portal outside the story's canvas.
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      page.getByRole("button", { name: "Add Staff Member" }),
+    );
+    await userEvent.type(page.getByLabelText("First Name"), "Casey");
+    await userEvent.type(page.getByLabelText("Last Name"), "Reviewer");
+    await userEvent.type(page.getByLabelText("Email"), existingStaff.email);
+    await userEvent.click(page.getByRole("button", { name: "Create" }));
+    await expect(page.findByRole("alert")).resolves.toHaveTextContent(
+      "staff.review@example.com is already on this course's staff.",
+    );
+  },
+};
+
 export const EmptyStaff = staffStory([]);
 
 export const NonInstructor = staffStory(staff, {
   currentUser: currentUserFixtures.userOnly,
   isInstructor: false,
 });
+
+const csvHandlers = (result, status = 200) => [
+  http.get("/api/coursestaff/course", () =>
+    HttpResponse.json(courseStaffFixtures.threeStaff),
+  ),
+  http.get("/api/courses/emails", () => HttpResponse.text("staff@example.com")),
+  http.post("/api/coursestaff/upload/csv", () =>
+    HttpResponse.json(result, { status }),
+  ),
+];
+
+export const CsvMixedResults = {
+  parameters: { msw: csvHandlers(MixedResults.args.result) },
+};
+
+export const CsvAllValid = {
+  parameters: { msw: csvHandlers({ count: 2, errors: [] }) },
+};
+
+export const CsvAllRejected = {
+  parameters: { msw: csvHandlers({ ...MixedResults.args.result, count: 0 }) },
+};
+
+export const CsvInvalidFile = {
+  parameters: {
+    msw: csvHandlers(
+      {
+        message:
+          "CSV headers do not match expected format. Expected: firstName,lastName,email",
+      },
+      400,
+    ),
+  },
+};

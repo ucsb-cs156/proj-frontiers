@@ -2,6 +2,7 @@ import { toast } from "react-toastify";
 import { useBackend, useBackendMutation } from "main/utils/useBackend";
 import React, { useState } from "react";
 import {
+  Alert,
   Button,
   Col,
   Form,
@@ -14,6 +15,7 @@ import {
 import { BsInfoCircle } from "react-icons/bs";
 import CourseStaffForm from "main/components/CourseStaff/CourseStaffForm";
 import CourseStaffCSVUploadForm from "main/components/CourseStaff/CourseStaffCSVUploadForm";
+import CourseStaffCSVUploadResult from "main/components/CourseStaff/CourseStaffCSVUploadResult";
 import CourseStaffTable from "main/components/CourseStaff/CourseStaffTable";
 import Modal from "react-bootstrap/Modal";
 import CourseEmailsCard from "main/components/Emails/CourseEmailsCard";
@@ -26,7 +28,10 @@ export default function StaffTabComponent({
   isInstructor = true,
 }) {
   const [postModal, showPostModal] = useState(false);
+  const [postError, setPostError] = useState("");
   const [csvModal, setCsvModal] = useState(false);
+  const [csvResult, setCsvResult] = useState(null);
+  const [csvError, setCsvError] = useState(null);
   const { data: courseStaff } = useBackend(
     [`/api/coursestaff/course?courseId=${courseId}`],
     // Stryker disable next-line StringLiteral : GET and empty string are equivalent
@@ -69,7 +74,17 @@ export default function StaffTabComponent({
 
   const staffPostMutation = useBackendMutation(
     objectToAxiosParamsPost,
-    { onSuccess: () => onSuccessStaff(showPostModal) },
+    {
+      onSuccess: () => onSuccessStaff(showPostModal),
+      onError: (error) => {
+        const message = error.response?.data?.message;
+        setPostError(
+          error.response?.status === 409 && typeof message === "string"
+            ? message
+            : "Could not add staff member. Please try again.",
+        );
+      },
+    },
     [
       `/api/coursestaff/course?courseId=${courseId}`,
       courseEmailsQueryKey(courseId),
@@ -79,12 +94,16 @@ export default function StaffTabComponent({
   const staffCsvMutation = useBackendMutation(
     objectToAxiosParamsCSV,
     {
-      onSuccess: () => onSuccessStaff(setCsvModal),
-      onError: (error) => {
-        toast.error(
-          `Error uploading CSV: ${JSON.stringify(error.response.data, null, 2)}`,
-        );
+      onSuccess: (result) => {
+        setCsvResult(result);
+        setSearchTerm("");
         setCsvModal(false);
+      },
+      onError: (error) => {
+        setCsvError(
+          error.response?.data?.message ??
+            "Upload could not be completed. Check the staff roster before retrying; some rows may have been saved.",
+        );
       },
     },
     [
@@ -94,10 +113,13 @@ export default function StaffTabComponent({
   );
 
   const handlePostSubmit = (staff) => {
+    setPostError("");
     staffPostMutation.mutate(staff);
   };
 
   const handleCsvSubmit = (formData) => {
+    setCsvError(null);
+    setCsvResult(null);
     staffCsvMutation.mutate(formData);
   };
 
@@ -122,6 +144,8 @@ export default function StaffTabComponent({
           <CourseStaffForm
             submitAction={handlePostSubmit}
             cancelDisabled={true}
+            errorMessage={postError}
+            isSubmitting={staffPostMutation.isPending}
           />
         </ModalBody>
       </Modal>
@@ -133,7 +157,11 @@ export default function StaffTabComponent({
       >
         <ModalHeader closeButton>Upload Staff CSV</ModalHeader>
         <ModalBody>
-          <CourseStaffCSVUploadForm submitAction={handleCsvSubmit} />
+          {csvError && <Alert variant="danger">{csvError}</Alert>}
+          <CourseStaffCSVUploadForm
+            submitAction={handleCsvSubmit}
+            isPending={staffCsvMutation.isPending}
+          />
         </ModalBody>
       </Modal>
       {isInstructor && (
@@ -141,7 +169,10 @@ export default function StaffTabComponent({
           <Col>
             <div className="d-flex align-items-center position-relative">
               <Button
-                onClick={() => setCsvModal(true)}
+                onClick={() => {
+                  setCsvError(null);
+                  setCsvModal(true);
+                }}
                 data-testid={`${testIdPrefix}-csv-button`}
                 className="w-100 pe-5"
               >
@@ -174,7 +205,10 @@ export default function StaffTabComponent({
           </Col>
           <Col>
             <Button
-              onClick={() => showPostModal(true)}
+              onClick={() => {
+                setPostError("");
+                showPostModal(true);
+              }}
               data-testid={`${testIdPrefix}-post-button`}
               className="w-100"
             >
@@ -217,6 +251,7 @@ export default function StaffTabComponent({
           </Col>
         </Row>
       )}
+      {csvResult && <CourseStaffCSVUploadResult result={csvResult} />}
       <Row className="mb-1">
         <Form>
           <Form.Group as={Row} controlId="searchFilter">
