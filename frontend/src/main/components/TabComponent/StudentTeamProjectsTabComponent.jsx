@@ -39,7 +39,8 @@ export default function StudentTeamProjectsTabComponent({
           Open a team to see them; each repository opens on GitHub. Team code
           reviews are reviews by members of the team. Points are the sum of the
           labels, colored #FBCA04 and named with a whole number, on merged pull
-          requests.
+          requests. Click + on a repository to see the numbers of each member of
+          the team; your own row says (me).
         </p>
         {teams.map((team) => (
           <StudentTeamProjectsCard

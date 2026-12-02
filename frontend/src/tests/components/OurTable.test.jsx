@@ -186,6 +186,31 @@ describe("OurTable tests", () => {
       });
     });
 
+    test("a row can be given more props", () => {
+      render(
+        <OurTable
+          columns={columns}
+          data={threeRows}
+          getRowProps={(row) =>
+            row.original.col1 === "react-table"
+              ? { className: "table-info", "aria-current": "true" }
+              : {}
+          }
+          testid="props"
+        />,
+      );
+
+      expect(screen.getByTestId("props-row-1")).toHaveClass("table-info");
+      expect(screen.getByTestId("props-row-1")).toHaveAttribute(
+        "aria-current",
+        "true",
+      );
+      expect(screen.getByTestId("props-row-0")).not.toHaveAttribute("class");
+      expect(screen.getByTestId("props-row-0")).not.toHaveAttribute(
+        "aria-current",
+      );
+    });
+
     test("placeholder headers work properly", async () => {
       render(
         <OurTable

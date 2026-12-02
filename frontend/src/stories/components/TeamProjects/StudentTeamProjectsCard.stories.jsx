@@ -3,6 +3,7 @@ import StudentTeamProjectsCard from "main/components/TeamProjects/StudentTeamPro
 import teamProjectsFixtures from "fixtures/teamProjectsFixtures";
 import { studentTeamCardStorageKey } from "main/utils/teamProjectsUtils";
 import { http, HttpResponse } from "msw";
+import { userEvent, within } from "storybook/test";
 
 export default {
   title: "components/TeamProjects/StudentTeamProjectsCard",
@@ -39,10 +40,11 @@ const openCardWithoutProjects = (Story) => {
   return <Story />;
 };
 
-// The statistics of team s26-01's two projects
+// The statistics of team s26-01's two projects, as Alice, one of its members,
+// gets them
 const statisticsHandlers = [
   http.get("/api/teamprojects/student/dashboard", () => {
-    return HttpResponse.json(teamProjectsFixtures.dashboardRows.slice(0, 2), {
+    return HttpResponse.json(teamProjectsFixtures.studentDashboardRows, {
       status: 200,
     });
   }),
@@ -63,6 +65,23 @@ WithProjects.args = {
 };
 WithProjects.decorators = [openCardWithProjects];
 WithProjects.parameters = { msw: statisticsHandlers };
+
+// The members of the first project shown, as if its + had been clicked:
+// Alice's own row is marked, and Bob has no GitHub account.
+export const WithMembersShown = Template.bind({});
+WithMembersShown.args = {
+  courseId: 7,
+  team: teamWithProjects,
+};
+WithMembersShown.decorators = [openCardWithProjects];
+WithMembersShown.parameters = { msw: statisticsHandlers };
+WithMembersShown.play = async ({ canvasElement }) => {
+  const canvas = within(canvasElement);
+  const buttons = await canvas.findAllByRole("button", {
+    name: /^Members of/,
+  });
+  await userEvent.click(buttons[0]);
+};
 
 export const NoProjects = Template.bind({});
 NoProjects.args = {

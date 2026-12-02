@@ -12,8 +12,9 @@ const axiosMock = new AxiosMockAdapter(axios);
 
 const [teamWithProjects, teamWithoutProjects] =
   teamProjectsFixtures.studentTeams;
-// the statistics of team s26-01's two projects
-const teamRows = teamProjectsFixtures.dashboardRows.slice(0, 2);
+// the statistics of team s26-01's two projects, as Alice, one of its members,
+// gets them
+const teamRows = teamProjectsFixtures.studentDashboardRows;
 const testId = "Prefix";
 const storageKey = "frontiers.studentTeamProjects.7.11.card";
 
@@ -96,6 +97,8 @@ describe("StudentTeamProjectsCard tests", () => {
       .getAllByRole("columnheader")
       .map((header) => header.textContent);
     expect(headers).toEqual([
+      // the column of + buttons is named for screen readers only
+      "Members",
       "Repo",
       "Main branch CI/CD status",
       "Open PRs",
@@ -123,6 +126,54 @@ describe("StudentTeamProjectsCard tests", () => {
     expect(
       screen.queryByTestId(`${testId}-no-projects`),
     ).not.toBeInTheDocument();
+  });
+
+  test("+ shows each member's own numbers, with their name and GitHub login, and marks the student's own row", async () => {
+    axiosMock.onGet("/api/teamprojects/student/dashboard").reply(200, teamRows);
+    renderCard(teamWithProjects);
+    fireEvent.click(toggle());
+    await screen.findByTestId(`${testId}-table`);
+    const row = (id) => screen.getByTestId(`${testId}-table-row-${id}`);
+    const cellPart = (id, part) =>
+      screen.getByTestId(`${testId}-table-cell-row-${id}-col-repoName-${part}`);
+
+    const button = screen.getByRole("button", {
+      name: "Members of s26-01 on proj-courses-s26-01",
+    });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "true");
+
+    // with no Team column, the name and the GitHub login are both in the
+    // Repo column
+    expect(cellPart("0.0", "name")).toHaveTextContent(/^Alice \(me\)$/);
+    expect(cellPart("0.0", "name")).toHaveClass("ms-3");
+    expect(cellPart("0.0", "githubLogin")).toHaveTextContent(/^alicegaucho$/);
+    expect(cellPart("0.0", "githubLogin")).toHaveAttribute(
+      "class",
+      "ms-2 text-muted text-nowrap",
+    );
+    expect(
+      screen.getByTestId(`${testId}-table-cell-row-0.0-col-points`),
+    ).toHaveTextContent(/^13$/);
+    expect(cellPart("0.1", "name")).toHaveTextContent(/^Bob$/);
+    expect(cellPart("0.1", "githubLogin")).toHaveTextContent(
+      /^No GitHub account$/,
+    );
+    expect(cellPart("0.2", "name")).toHaveTextContent(/^Chris$/);
+    expect(cellPart("0.2", "githubLogin")).toHaveTextContent(/^chrisdelplaya$/);
+
+    // the student's own row stands out by its text, its border and its
+    // color, and is marked for screen readers; no other row is
+    expect(row("0.0")).toHaveAttribute(
+      "class",
+      "table-info border border-3 border-dark",
+    );
+    expect(row("0.0")).toHaveAttribute("aria-current", "true");
+    ["0", "0.1", "0.2", "1"].forEach((id) => {
+      expect(row(id)).not.toHaveAttribute("class");
+      expect(row(id)).not.toHaveAttribute("aria-current");
+    });
   });
 
   test("says so when the team's projects were deleted since the page was loaded", async () => {

@@ -400,6 +400,11 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
 
   private static TeamMember member(
       Team team, String githubLogin, String firstName, String lastName) {
+    return member(team, githubLogin, firstName, lastName, "someone@example.org");
+  }
+
+  private static TeamMember member(
+      Team team, String githubLogin, String firstName, String lastName, String email) {
     return TeamMember.builder()
         .team(team)
         .rosterStudent(
@@ -407,15 +412,22 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
                 .githubLogin(githubLogin)
                 .firstName(firstName)
                 .lastName(lastName)
+                .email(email)
                 .build())
         .build();
   }
 
   private static CourseStaff staff(String githubLogin, String firstName, String lastName) {
+    return staff(githubLogin, firstName, lastName, "staff@example.org");
+  }
+
+  private static CourseStaff staff(
+      String githubLogin, String firstName, String lastName, String email) {
     return CourseStaff.builder()
         .githubLogin(githubLogin)
         .firstName(firstName)
         .lastName(lastName)
+        .email(email)
         .build();
   }
 
@@ -431,7 +443,9 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
     Team staffTeam =
         Team.builder().id(14L).name("s26-staff").course(course).isStaffTeam(true).build();
     staffTeam.setTeamMembers(List.of(member(staffTeam, "not-counted", "Not", "Counted")));
-    course.setCourseStaff(List.of(staff("prof-gh", "Pat", "Lee"), staff(null, "Sam", "Ta")));
+    // the current user is on the course staff, so on the staff team
+    course.setCourseStaff(
+        List.of(staff("prof-gh", "Pat", "Lee", "USER@example.org"), staff(null, "Sam", "Ta")));
     when(teamProjectRepository.findByTeamCourseIdOrderByTeamNameAscRepoNameAsc(eq(1L)))
         .thenReturn(List.of(project(5L, team1, "proj-a"), project(6L, staffTeam, "proj-gone")));
     when(teamProjectStatsService.statsFor(
@@ -473,12 +487,12 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
            "ciStatus": "FAILURE", "openPullRequests": 2, "mergedPullRequests": 3,
            "teamCodeReviews": 4, "points": 13, "error": null,
            "members": [
-             {"githubLogin": "Alice-GH", "firstName": "Alice", "lastName": "Ng",
+             {"githubLogin": "Alice-GH", "firstName": "Alice", "lastName": "Ng", "currentUser": false,
               "openPullRequests": 1, "mergedPullRequests": 2, "codeReviews": 3, "points": 13},
-             {"githubLogin": null, "firstName": "Bob", "lastName": "Jones",
+             {"githubLogin": null, "firstName": "Bob", "lastName": "Jones", "currentUser": false,
               "openPullRequests": null, "mergedPullRequests": null, "codeReviews": null,
               "points": null},
-             {"githubLogin": "carol-gh", "firstName": "Carol", "lastName": "Diaz",
+             {"githubLogin": "carol-gh", "firstName": "Carol", "lastName": "Diaz", "currentUser": false,
               "openPullRequests": 0, "mergedPullRequests": 0, "codeReviews": 1, "points": 0}
            ]},
           {"id": 6, "teamId": 14, "teamName": "s26-staff", "repoName": "proj-gone",
@@ -486,10 +500,10 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
            "ciStatus": null, "openPullRequests": 0, "mergedPullRequests": 0,
            "teamCodeReviews": 0, "points": 0, "error": "Repository proj-gone was not found.",
            "members": [
-             {"githubLogin": "prof-gh", "firstName": "Pat", "lastName": "Lee",
+             {"githubLogin": "prof-gh", "firstName": "Pat", "lastName": "Lee", "currentUser": true,
               "openPullRequests": null, "mergedPullRequests": null, "codeReviews": null,
               "points": null},
-             {"githubLogin": null, "firstName": "Sam", "lastName": "Ta",
+             {"githubLogin": null, "firstName": "Sam", "lastName": "Ta", "currentUser": false,
               "openPullRequests": null, "mergedPullRequests": null, "codeReviews": null,
               "points": null}
            ]}
@@ -557,18 +571,19 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
             member(team1, "bob2-gh", "Bob", "Smith"),
             member(team1, null, null, "Nameless"),
             member(team1, "ann2-gh", "Ann", null),
-            member(team1, "bob1-gh", "bob", "jones"),
+            member(team1, "bob1-gh", "bob", "jones", "User@Example.org"),
             member(team1, "ann1-gh", "Ann", "Lee")));
-    // case is ignored, and a missing name sorts last
+    // case is ignored, and a missing name sorts last; the member whose email is the current
+    // user's, whatever its case, is marked
     assertEquals(
         List.of(
-            MemberRow.of("ann1-gh", "Ann", "Lee"),
-            MemberRow.of("ann2-gh", "Ann", null),
-            MemberRow.of("bob1-gh", "bob", "jones"),
-            MemberRow.of("bob2-gh", "Bob", "Smith"),
-            MemberRow.of("zoe-gh", "zoe", "Adams"),
-            MemberRow.of(null, null, "Nameless")),
-        TeamProjectsController.members(course, team1));
+            MemberRow.of("ann1-gh", "Ann", "Lee", false),
+            MemberRow.of("ann2-gh", "Ann", null, false),
+            MemberRow.of("bob1-gh", "bob", "jones", true),
+            MemberRow.of("bob2-gh", "Bob", "Smith", false),
+            MemberRow.of("zoe-gh", "zoe", "Adams", false),
+            MemberRow.of(null, null, "Nameless", false)),
+        TeamProjectsController.members(course, team1, USER_EMAIL));
   }
 
   @Test
@@ -576,10 +591,12 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
     Team staffTeam =
         Team.builder().id(14L).name("s26-staff").course(course).isStaffTeam(true).build();
     staffTeam.setTeamMembers(List.of(member(staffTeam, "not-counted", "Not", "Counted")));
-    course.setCourseStaff(List.of(staff("ta-gh", "Sam", "Ta"), staff("prof-gh", "Pat", "Lee")));
+    course.setCourseStaff(
+        List.of(staff("ta-gh", "Sam", "Ta", USER_EMAIL), staff("prof-gh", "Pat", "Lee")));
     assertEquals(
-        List.of(MemberRow.of("prof-gh", "Pat", "Lee"), MemberRow.of("ta-gh", "Sam", "Ta")),
-        TeamProjectsController.members(course, staffTeam));
+        List.of(
+            MemberRow.of("prof-gh", "Pat", "Lee", false), MemberRow.of("ta-gh", "Sam", "Ta", true)),
+        TeamProjectsController.members(course, staffTeam, USER_EMAIL));
   }
 
   @Test
@@ -588,16 +605,16 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
     team1.setTeamMembers(List.of(member(team1, "alice-gh", "Alice", "Ng")));
     course.setCourseStaff(List.of(staff("prof-gh", "Pat", "Lee")));
     assertEquals(
-        List.of(MemberRow.of("alice-gh", "Alice", "Ng")),
-        TeamProjectsController.members(course, team1));
+        List.of(MemberRow.of("alice-gh", "Alice", "Ng", false)),
+        TeamProjectsController.members(course, team1, USER_EMAIL));
   }
 
   @Test
   public void a_team_or_course_staff_not_yet_loaded_has_no_members() {
     Team staffTeam =
         Team.builder().id(14L).name("s26-staff").course(course).isStaffTeam(true).build();
-    assertEquals(List.of(), TeamProjectsController.members(course, team1));
-    assertEquals(List.of(), TeamProjectsController.members(course, staffTeam));
+    assertEquals(List.of(), TeamProjectsController.members(course, team1, USER_EMAIL));
+    assertEquals(List.of(), TeamProjectsController.members(course, staffTeam, USER_EMAIL));
   }
 
   @Test
@@ -606,9 +623,9 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
         Set.of("alice-gh", "bob-gh"),
         TeamProjectsController.githubLogins(
             List.of(
-                MemberRow.of("alice-gh", "Alice", "Ng"),
-                MemberRow.of(null, "Carol", "Diaz"),
-                MemberRow.of("bob-gh", "Bob", "Jones"))));
+                MemberRow.of("alice-gh", "Alice", "Ng", false),
+                MemberRow.of(null, "Carol", "Diaz", false),
+                MemberRow.of("bob-gh", "Bob", "Jones", false))));
   }
 
   // ---- a student's own team's statistics ----
@@ -621,7 +638,7 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
   @WithStudentCoursePermissions
   public void a_student_gets_the_statistics_of_their_own_teams_projects() throws Exception {
     givenCourseExists();
-    team2.setTeamMembers(List.of(member(team2, "carol-gh", "Carol", "Diaz")));
+    team2.setTeamMembers(List.of(member(team2, "carol-gh", "Carol", "Diaz", USER_EMAIL)));
     RosterStudent student = onTeams(team1, team2);
     when(rosterStudentRepository.findByCourseIdAndEmail(eq(1L), eq(USER_EMAIL)))
         .thenReturn(Optional.of(student));
@@ -651,7 +668,7 @@ public class TeamProjectsControllerTests extends ControllerTestCase {
            "ciStatus": "PENDING", "openPullRequests": 1, "mergedPullRequests": 2,
            "teamCodeReviews": 3, "points": 5, "error": null,
            "members": [
-             {"githubLogin": "carol-gh", "firstName": "Carol", "lastName": "Diaz",
+             {"githubLogin": "carol-gh", "firstName": "Carol", "lastName": "Diaz", "currentUser": true,
               "openPullRequests": 1, "mergedPullRequests": 2, "codeReviews": 3, "points": 5}
            ]}
         ]
