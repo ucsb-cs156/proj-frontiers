@@ -11,6 +11,7 @@ import axios from "axios";
 import AxiosMockAdapter from "axios-mock-adapter";
 import { afterEach, expect, vi } from "vitest";
 import * as useBackendModule from "main/utils/useBackend";
+import teamProjectsFixtures from "fixtures/teamProjectsFixtures";
 
 const axiosMock = new AxiosMockAdapter(axios);
 const queryClient = new QueryClient();
@@ -163,6 +164,9 @@ describe("StudentCourseShowPage tests", () => {
 
     test("is shown after My Teams when the TRACK_TEAM_PROJECTS option is on, and reads only the options students may read", async () => {
       setupCourse1([200, { TRACK_TEAM_PROJECTS: true }]);
+      axiosMock
+        .onGet("/api/teamprojects/student")
+        .reply(200, teamProjectsFixtures.studentTeams);
 
       renderPage();
 
@@ -184,8 +188,11 @@ describe("StudentCourseShowPage tests", () => {
         "StudentCourseShowPage-team-projects-tab-component",
       );
       expect(component.parentElement).toHaveClass("pt-2");
-      expect(component).toHaveTextContent(
-        "The projects of your team(s) will appear here.",
+      expect(
+        await screen.findByRole("button", { name: "Team s26-01" }),
+      ).toBeInTheDocument();
+      expect(component).toContainElement(
+        screen.getByTestId("StudentCourseShowPage-team-11-card"),
       );
 
       expect(useBackendSpy).toHaveBeenCalledWith(

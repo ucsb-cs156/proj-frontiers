@@ -89,6 +89,20 @@ public class TeamProjectRepositoryTests {
   }
 
   @Test
+  public void projects_are_found_by_team_sorted_by_repo_name() {
+    assertEquals(
+        List.of("proj-courses-s26-01", "proj-organic-s26-01"),
+        teamProjectRepository.findByTeamIdOrderByRepoNameAsc(team1.getId()).stream()
+            .map(TeamProject::getRepoName)
+            .toList());
+    assertEquals(
+        List.of("proj-dining-s26-02"),
+        teamProjectRepository.findByTeamIdOrderByRepoNameAsc(team2.getId()).stream()
+            .map(TeamProject::getRepoName)
+            .toList());
+  }
+
+  @Test
   public void a_project_is_found_by_team_and_repo_name_whatever_the_case() {
     TeamProject found =
         teamProjectRepository

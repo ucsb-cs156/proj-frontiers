@@ -9,6 +9,8 @@ import {
   isValidRepoName,
   onTeamProjectMutationError,
   setUpTeamProjectsCardStorageKey,
+  studentTeamCardStorageKey,
+  studentTeamProjectsQueryKey,
   teamProjectErrorMessage,
   teamProjectsCsvUrl,
   teamProjectsQueryKey,
@@ -31,6 +33,12 @@ describe("teamProjectsUtils tests", () => {
     expect(teamProjectsCsvUrl(7)).toBe("/api/teamprojects/csv?courseId=7");
     expect(setUpTeamProjectsCardStorageKey(7)).toBe(
       "frontiers.teamProjects.7.setUpCard",
+    );
+    expect(studentTeamProjectsQueryKey(7)).toBe(
+      "/api/teamprojects/student?courseId=7",
+    );
+    expect(studentTeamCardStorageKey(7, 11)).toBe(
+      "frontiers.studentTeamProjects.7.11.card",
     );
   });
 

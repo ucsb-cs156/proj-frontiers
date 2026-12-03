@@ -4,10 +4,13 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.opencsv.CSVReader;
 import com.opencsv.exceptions.CsvException;
 import edu.ucsb.cs156.frontiers.entities.Course;
+import edu.ucsb.cs156.frontiers.entities.RosterStudent;
 import edu.ucsb.cs156.frontiers.entities.Team;
+import edu.ucsb.cs156.frontiers.entities.TeamMember;
 import edu.ucsb.cs156.frontiers.entities.TeamProject;
 import edu.ucsb.cs156.frontiers.errors.EntityNotFoundException;
 import edu.ucsb.cs156.frontiers.repositories.CourseRepository;
+import edu.ucsb.cs156.frontiers.repositories.RosterStudentRepository;
 import edu.ucsb.cs156.frontiers.repositories.TeamProjectRepository;
 import edu.ucsb.cs156.frontiers.repositories.TeamRepository;
 import edu.ucsb.cs156.frontiers.services.TeamProjectGithubService;
@@ -29,6 +32,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.spec.InvalidKeySpecException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -55,6 +59,9 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
  * the teams of a course work on. A repository can only be made a project of a team if it exists in
  * the course's GitHub organization and the team has write permission, or higher, on it; GitHub is
  * asked each time.
+ *
+ * <p>All of this is for the course staff, except {@code GET /student}, with which a student sees
+ * the projects of their own teams.
  */
 @Tag(name = "Team Projects")
 @RequestMapping("/api/teamprojects")
@@ -82,6 +89,8 @@ public class TeamProjectsController extends ApiController {
   @Autowired private TeamRepository teamRepository;
 
   @Autowired private CourseRepository courseRepository;
+
+  @Autowired private RosterStudentRepository rosterStudentRepository;
 
   @Autowired private TeamProjectGithubService teamProjectGithubService;
 
@@ -114,6 +123,15 @@ public class TeamProjectsController extends ApiController {
   }
 
   /**
+   * One of the current user's teams, with its projects.
+   *
+   * @param teamId the id of the team
+   * @param teamName the name of the team
+   * @param projects the projects of the team, sorted by repository name
+   */
+  public record StudentTeamProjects(Long teamId, String teamName, List<TeamProjectRow> projects) {}
+
+  /**
    * Whether a repository can be made a project of a team.
    *
    * @param ok true if it can: it exists and the team has write permission, or higher, on it
@@ -144,6 +162,44 @@ public class TeamProjectsController extends ApiController {
       @Parameter(name = "courseId") @RequestParam Long courseId) {
     Course course = ensureCourseExists(courseId);
     return rows(course);
+  }
+
+  /**
+   * Lists the current user's own teams in a course, each with its projects. The user is found on
+   * the course's roster by email, as {@code CourseSecurity.hasCourseMemberPermissions} does; a user
+   * who is not on the roster, such as a member of the course staff, has no teams here.
+   *
+   * @param courseId the id of the course
+   * @return the user's teams, sorted by name, each with its projects sorted by repository name
+   */
+  @Operation(
+      summary = "List the current user's teams in a course, each with its team projects",
+      description =
+          "For a student on the course's roster: their own teams, sorted by name, each with its"
+              + " projects. Anyone else who may see the course gets an empty list.")
+  @PreAuthorize("@CourseSecurity.hasCourseMemberPermissions(#root, #courseId)")
+  @GetMapping("/student")
+  public List<StudentTeamProjects> getStudentTeamProjects(
+      @Parameter(name = "courseId") @RequestParam Long courseId) {
+    Course course = ensureCourseExists(courseId);
+    String email = getCurrentUser().getUser().getEmail();
+    Optional<RosterStudent> rosterStudent =
+        rosterStudentRepository.findByCourseIdAndEmail(courseId, email);
+    if (rosterStudent.isEmpty()) {
+      return List.of();
+    }
+    return rosterStudent.get().getTeamMembers().stream()
+        .map(TeamMember::getTeam)
+        .sorted(Comparator.comparing(Team::getName, String.CASE_INSENSITIVE_ORDER))
+        .map(
+            team ->
+                new StudentTeamProjects(
+                    team.getId(),
+                    team.getName(),
+                    teamProjectRepository.findByTeamIdOrderByRepoNameAsc(team.getId()).stream()
+                        .map(project -> TeamProjectRow.from(project, course))
+                        .toList()))
+        .toList();
   }
 
   /**

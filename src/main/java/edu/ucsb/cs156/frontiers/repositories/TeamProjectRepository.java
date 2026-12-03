@@ -18,6 +18,14 @@ public interface TeamProjectRepository extends JpaRepository<TeamProject, Long> 
   List<TeamProject> findByTeamCourseIdOrderByTeamNameAscRepoNameAsc(Long courseId);
 
   /**
+   * Finds the projects of one team.
+   *
+   * @param teamId the id of the team
+   * @return the projects, sorted by repository name
+   */
+  List<TeamProject> findByTeamIdOrderByRepoNameAsc(Long teamId);
+
+  /**
    * Finds a team's project by the name of its repository. Repository names on GitHub are not case
    * sensitive, so neither is this.
    *
