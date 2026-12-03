@@ -29,8 +29,9 @@ function NotAvailable() {
 // gives them for the Team Project Dashboard: one row per team project, with
 // ciStatus, openPullRequests, mergedPullRequests, teamCodeReviews, points, and
 // error for a repository that GitHub did not give; and members, the members of
-// the team, each with githubLogin, firstName, and their own openPullRequests,
-// mergedPullRequests, codeReviews and points, which are null when not known.
+// the team, each with githubLogin, firstName, currentUser, and their own
+// openPullRequests, mergedPullRequests, codeReviews and points, which are null
+// when not known.
 //
 // GitHub is only asked while `enabled` (e.g. while the card showing this is
 // open), and the answer is kept for STALE_TIME, so that showing it again does
@@ -40,8 +41,10 @@ function NotAvailable() {
 // showTeam: whether there is a Team column, linking to the team on the Teams
 // tab.
 // showMembers: whether each row has a + button that shows the members' rows
-// under it: their GitHub login in the Team column, their given name in the
-// Repo column, and their own numbers.
+// under it: their GitHub login in the Team column and their given name in the
+// Repo column, or, with no Team column, both in the Repo column; and their own
+// numbers. The current user's row says "(me)" after their name, and stands out
+// with a background color and a heavy dark border.
 // introText: shown above the table, if given.
 // emptyText: shown instead of the table when there are no team projects.
 export default function TeamProjectStats({
@@ -112,6 +115,39 @@ export default function TeamProjectStats({
       ),
   };
 
+  // A member's GitHub login, or that they have none.
+  const githubLogin = (row, columnId, className) => (
+    <span
+      className={className}
+      data-testid={`${testIdPrefix}-table-cell-row-${row.id}-col-${columnId}-githubLogin`}
+    >
+      {row.original.githubLogin ?? (
+        <span className="text-muted">No GitHub account</span>
+      )}
+    </span>
+  );
+
+  // A member's given name, with "(me)" after the current user's.
+  const memberName = (row, className) => (
+    <span
+      className={className}
+      data-testid={`${testIdPrefix}-table-cell-row-${row.id}-col-repoName-name`}
+    >
+      {row.original.firstName}
+      {row.original.currentUser && " (me)"}
+    </span>
+  );
+
+  // The current user's row stands out in more ways than color: it says
+  // "(me)", has a heavy dark border, and is marked for screen readers.
+  const rowProps = (row) =>
+    row.original.currentUser
+      ? {
+          className: "table-info border border-3 border-dark",
+          "aria-current": "true",
+        }
+      : {};
+
   // Team and repository names are kept on one line; otherwise a narrow column
   // breaks names like s26-01 at the hyphen.
   const teamColumn = {
@@ -120,14 +156,7 @@ export default function TeamProjectStats({
     id: "teamName",
     cell: ({ row }) =>
       isMember(row) ? (
-        <span
-          className="ms-3 text-nowrap"
-          data-testid={`${testIdPrefix}-table-cell-row-${row.id}-col-teamName-githubLogin`}
-        >
-          {row.original.githubLogin ?? (
-            <span className="text-muted">No GitHub account</span>
-          )}
-        </span>
+        githubLogin(row, "teamName", "ms-3 text-nowrap")
       ) : (
         <Link
           to={teamsTabLink(row.original.teamId)}
@@ -139,6 +168,14 @@ export default function TeamProjectStats({
       ),
   };
 
+  // A member's row, with no Team column: their name, then their GitHub login.
+  const memberWithoutTeamColumn = (row) => (
+    <>
+      {memberName(row, "ms-3")}
+      {githubLogin(row, "repoName", "ms-2 text-muted text-nowrap")}
+    </>
+  );
+
   const columns = [
     ...(showMembers ? [membersColumn] : []),
     ...(showTeam ? [teamColumn] : []),
@@ -146,10 +183,13 @@ export default function TeamProjectStats({
       header: "Repo",
       accessorKey: "repoName",
       id: "repoName",
-      cell: ({ row }) =>
-        isMember(row) ? (
-          row.original.firstName
-        ) : (
+      cell: ({ row }) => {
+        if (isMember(row)) {
+          return showTeam
+            ? memberName(row, undefined)
+            : memberWithoutTeamColumn(row);
+        }
+        return (
           <a
             href={row.original.repoUrl}
             target="_blank"
@@ -159,7 +199,8 @@ export default function TeamProjectStats({
           >
             {row.original.repoName}
           </a>
-        ),
+        );
+      },
     },
     {
       header: "Main branch CI/CD status",
@@ -239,6 +280,7 @@ export default function TeamProjectStats({
         data={rows}
         columns={columns}
         getSubRows={showMembers ? (row) => row.members : undefined}
+        getRowProps={rowProps}
         testid={`${testIdPrefix}-table`}
       />
     </>

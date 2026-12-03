@@ -91,6 +91,7 @@ const teamProjectsFixtures = {
           githubLogin: "alicegaucho",
           firstName: "Alice",
           lastName: "Gaucho",
+          currentUser: false,
           openPullRequests: 1,
           mergedPullRequests: 8,
           codeReviews: 5,
@@ -100,6 +101,7 @@ const teamProjectsFixtures = {
           githubLogin: null,
           firstName: "Bob",
           lastName: "Storke",
+          currentUser: false,
           openPullRequests: null,
           mergedPullRequests: null,
           codeReviews: null,
@@ -109,6 +111,7 @@ const teamProjectsFixtures = {
           githubLogin: "chrisdelplaya",
           firstName: "Chris",
           lastName: "Del Playa",
+          currentUser: false,
           openPullRequests: 1,
           mergedPullRequests: 6,
           codeReviews: 4,
@@ -133,6 +136,7 @@ const teamProjectsFixtures = {
           githubLogin: "alicegaucho",
           firstName: "Alice",
           lastName: "Gaucho",
+          currentUser: false,
           openPullRequests: 0,
           mergedPullRequests: 2,
           codeReviews: 1,
@@ -142,6 +146,7 @@ const teamProjectsFixtures = {
           githubLogin: null,
           firstName: "Bob",
           lastName: "Storke",
+          currentUser: false,
           openPullRequests: null,
           mergedPullRequests: null,
           codeReviews: null,
@@ -151,6 +156,7 @@ const teamProjectsFixtures = {
           githubLogin: "chrisdelplaya",
           firstName: "Chris",
           lastName: "Del Playa",
+          currentUser: false,
           openPullRequests: 1,
           mergedPullRequests: 1,
           codeReviews: 1,
@@ -175,6 +181,7 @@ const teamProjectsFixtures = {
           githubLogin: "dana-ucsb",
           firstName: "Dana",
           lastName: "Anacapa",
+          currentUser: false,
           openPullRequests: 2,
           mergedPullRequests: 4,
           codeReviews: 3,
@@ -184,6 +191,7 @@ const teamProjectsFixtures = {
           githubLogin: "eli-ucsb",
           firstName: "Eli",
           lastName: "Sabado",
+          currentUser: false,
           openPullRequests: 2,
           mergedPullRequests: 3,
           codeReviews: 3,
@@ -208,6 +216,7 @@ const teamProjectsFixtures = {
           githubLogin: "dana-ucsb",
           firstName: "Dana",
           lastName: "Anacapa",
+          currentUser: false,
           openPullRequests: 0,
           mergedPullRequests: 0,
           codeReviews: 0,
@@ -217,6 +226,7 @@ const teamProjectsFixtures = {
           githubLogin: "eli-ucsb",
           firstName: "Eli",
           lastName: "Sabado",
+          currentUser: false,
           openPullRequests: 0,
           mergedPullRequests: 0,
           codeReviews: 0,
@@ -242,6 +252,7 @@ const teamProjectsFixtures = {
           githubLogin: "fran-ucsb",
           firstName: "Fran",
           lastName: "Trigo",
+          currentUser: false,
           openPullRequests: null,
           mergedPullRequests: null,
           codeReviews: null,
@@ -251,6 +262,7 @@ const teamProjectsFixtures = {
           githubLogin: "gus-ucsb",
           firstName: "Gus",
           lastName: "Pardall",
+          currentUser: false,
           openPullRequests: null,
           mergedPullRequests: null,
           codeReviews: null,
@@ -268,5 +280,17 @@ const teamProjectsFixtures = {
     ],
   },
 };
+
+// The statistics of team s26-01's projects, as Alice, one of its members, gets
+// them.
+teamProjectsFixtures.studentDashboardRows = teamProjectsFixtures.dashboardRows
+  .slice(0, 2)
+  .map((row) => ({
+    ...row,
+    members: row.members.map((member) => ({
+      ...member,
+      currentUser: member.githubLogin === "alicegaucho",
+    })),
+  }));
 
 export default teamProjectsFixtures;

@@ -14,7 +14,8 @@ const NO_PROJECTS = "This team has no projects yet.";
 // One of a student's teams, as GET /api/teamprojects/student gives it:
 // { teamId, teamName, projects }. Once the card is open, it shows the team's
 // projects with the same statistics from GitHub as the Team Project
-// Dashboard, each linking to its repository on GitHub; a team with no
+// Dashboard, each linking to its repository on GitHub, and with a + that shows
+// each member's own, marking the student's own row; a team with no
 // projects says so without asking GitHub. Like the other cards of the Team
 // Projects tabs, it starts out closed and remembers whether it was left open.
 export default function StudentTeamProjectsCard({
@@ -44,6 +45,7 @@ export default function StudentTeamProjectsCard({
           url="/api/teamprojects/student/dashboard"
           params={{ courseId, teamId: team.teamId }}
           enabled={open}
+          showMembers={true}
           // the projects may have been deleted since the card was loaded
           emptyText={NO_PROJECTS}
           testIdPrefix={testIdPrefix}

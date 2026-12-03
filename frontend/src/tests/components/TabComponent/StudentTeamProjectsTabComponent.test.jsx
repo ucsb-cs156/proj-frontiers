@@ -60,7 +60,7 @@ describe("StudentTeamProjectsTabComponent tests", () => {
       screen.getAllByRole("button").map((button) => button.textContent),
     ).toEqual(["Team s26-01", "Team s26-pair-07"]);
     expect(screen.getByTestId(`${tabId}-text`)).toHaveTextContent(
-      "The repositories that your teams work on, with statistics from GitHub. Open a team to see them; each repository opens on GitHub. Team code reviews are reviews by members of the team. Points are the sum of the labels, colored #FBCA04 and named with a whole number, on merged pull requests.",
+      "The repositories that your teams work on, with statistics from GitHub. Open a team to see them; each repository opens on GitHub. Team code reviews are reviews by members of the team. Points are the sum of the labels, colored #FBCA04 and named with a whole number, on merged pull requests. Click + on a repository to see the numbers of each member of the team; your own row says (me).",
     );
     expect(screen.queryByTestId(`${tabId}-loading`)).not.toBeInTheDocument();
     expect(screen.queryByTestId(`${tabId}-no-teams`)).not.toBeInTheDocument();

@@ -16,7 +16,14 @@ import { convertOldStyleColumnsToNewStyle } from "main/components/OurTableUtils"
 // calls row.getToggleExpandedHandler(). Rows are identified by row.id, which is
 // the row's index for a row at the top, e.g. "2", and is its row's id, a dot
 // and its index for a nested row, e.g. "2.0".
-function OurTable({ data, columns, testid = "testid", getSubRows }) {
+// getRowProps: optional; gives more props for a row's <tr>, e.g. a className.
+function OurTable({
+  data,
+  columns,
+  testid = "testid",
+  getSubRows,
+  getRowProps,
+}) {
   const newColumns = convertOldStyleColumnsToNewStyle(columns);
   const memoizedData = useMemo(() => data, [data]);
   const memoizedColumns = useMemo(() => newColumns, [newColumns]);
@@ -71,6 +78,7 @@ function OurTable({ data, columns, testid = "testid", getSubRows }) {
           const rowTestId = `${testid}-row-${row.id}`;
           return (
             <tr
+              {...getRowProps?.(row)}
               data-testid={rowTestId}
               // Stryker disable next-line StringLiteral : React key property not exposed in dom
               key={rowTestId}

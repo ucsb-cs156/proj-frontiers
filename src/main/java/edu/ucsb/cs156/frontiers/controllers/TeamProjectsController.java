@@ -152,6 +152,8 @@ public class TeamProjectsController extends ApiController {
    * @param githubLogin their GitHub login, or null if they have not linked a GitHub account
    * @param firstName their given name
    * @param lastName their family name
+   * @param currentUser whether they are the current user: their email on the roster, or on the
+   *     course staff for a staff team, is the current user's
    * @param openPullRequests the number of open pull requests that they opened; null if it is not
    *     known, because they have no GitHub login or GitHub did not give the repository
    * @param mergedPullRequests the number of merged pull requests that they opened; null if not
@@ -164,6 +166,7 @@ public class TeamProjectsController extends ApiController {
       String githubLogin,
       String firstName,
       String lastName,
+      boolean currentUser,
       Integer openPullRequests,
       Integer mergedPullRequests,
       Integer codeReviews,
@@ -174,10 +177,12 @@ public class TeamProjectsController extends ApiController {
      * @param githubLogin their GitHub login, or null
      * @param firstName their given name
      * @param lastName their family name
+     * @param currentUser whether they are the current user
      * @return the member row
      */
-    public static MemberRow of(String githubLogin, String firstName, String lastName) {
-      return new MemberRow(githubLogin, firstName, lastName, null, null, null, null);
+    public static MemberRow of(
+        String githubLogin, String firstName, String lastName, boolean currentUser) {
+      return new MemberRow(githubLogin, firstName, lastName, currentUser, null, null, null, null);
     }
 
     /**
@@ -195,6 +200,7 @@ public class TeamProjectsController extends ApiController {
           githubLogin,
           firstName,
           lastName,
+          currentUser,
           memberStats.openPullRequests(),
           memberStats.mergedPullRequests(),
           memberStats.codeReviews(),
@@ -323,8 +329,8 @@ public class TeamProjectsController extends ApiController {
 
   /**
    * The Team Project Dashboard: every team project of a course, with statistics about its
-   * repository from GitHub, for the whole team and for each member. GitHub is asked each time; with
-   * no team projects, it is not asked.
+   * repository from GitHub, for the whole team and for each member; the current user, if they are a
+   * member, is marked. GitHub is asked each time; with no team projects, it is not asked.
    *
    * @param courseId the id of the course
    * @return one row per team project, sorted by team name and then by repository name
@@ -697,16 +703,21 @@ public class TeamProjectsController extends ApiController {
    *
    * @param course the course of the team
    * @param team the team
+   * @param currentUserEmail the email of the current user; the member with that email, whatever its
+   *     case, is marked as the current user
    * @return its members, sorted by name
    */
-  static List<MemberRow> members(Course course, Team team) {
+  static List<MemberRow> members(Course course, Team team, String currentUserEmail) {
     Stream<MemberRow> members =
         Boolean.TRUE.equals(team.getIsStaffTeam())
             ? Objects.requireNonNullElse(course.getCourseStaff(), List.<CourseStaff>of()).stream()
                 .map(
                     staff ->
                         MemberRow.of(
-                            staff.getGithubLogin(), staff.getFirstName(), staff.getLastName()))
+                            staff.getGithubLogin(),
+                            staff.getFirstName(),
+                            staff.getLastName(),
+                            currentUserEmail.equalsIgnoreCase(staff.getEmail())))
             : Objects.requireNonNullElse(team.getTeamMembers(), List.<TeamMember>of()).stream()
                 .map(TeamMember::getRosterStudent)
                 .map(
@@ -714,7 +725,8 @@ public class TeamProjectsController extends ApiController {
                         MemberRow.of(
                             student.getGithubLogin(),
                             student.getFirstName(),
-                            student.getLastName()));
+                            student.getLastName(),
+                            currentUserEmail.equalsIgnoreCase(student.getEmail())));
     return members.sorted(BY_NAME).toList();
   }
 
@@ -738,8 +750,11 @@ public class TeamProjectsController extends ApiController {
    */
   private List<DashboardRow> dashboardRows(Course course, List<TeamProject> projects)
       throws JsonProcessingException, NoSuchAlgorithmException, InvalidKeySpecException {
+    String currentUserEmail = getCurrentUser().getUser().getEmail();
     List<List<MemberRow>> members =
-        projects.stream().map(project -> members(course, project.getTeam())).toList();
+        projects.stream()
+            .map(project -> members(course, project.getTeam(), currentUserEmail))
+            .toList();
     List<RepoRequest> requests = new ArrayList<>();
     for (int i = 0; i < projects.size(); i++) {
       requests.add(new RepoRequest(projects.get(i).getRepoName(), githubLogins(members.get(i))));
