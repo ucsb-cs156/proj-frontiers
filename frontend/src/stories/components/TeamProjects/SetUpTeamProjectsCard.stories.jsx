@@ -46,6 +46,12 @@ const handlers = (projects, uploadResult) => [
   http.get("/api/teamprojects/check", () => {
     return HttpResponse.json(teamProjectsFixtures.checkOk, { status: 200 });
   }),
+  http.get("/api/repocache/search", ({ request }) => {
+    const query = new URL(request.url).searchParams.get("query");
+    return HttpResponse.json(teamProjectsFixtures.searchRepoCache(query), {
+      status: 200,
+    });
+  }),
   http.post("/api/teamprojects/upload/csv", ({ request }) => {
     alertWithParams("POST", request);
     return HttpResponse.json(uploadResult, { status: 200 });
