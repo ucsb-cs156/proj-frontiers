@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import CollapsibleCard from "main/components/Common/CollapsibleCard";
 
@@ -8,6 +8,14 @@ const toggleClasses =
   "d-flex w-100 align-items-center justify-content-between border-0 bg-transparent text-start text-reset fw-medium px-3 py-2";
 
 describe("CollapsibleCard tests", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   test("starts out open, as a card with a button in its heading", () => {
     render(
       <CollapsibleCard title="Set Dokku Hosts" className="mt-3" testId="hosts">
@@ -187,5 +195,138 @@ describe("CollapsibleCard tests", () => {
     expect(second).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByTestId("first-body")).toHaveAttribute("hidden");
     expect(screen.getByTestId("second-body")).not.toHaveAttribute("hidden");
+  });
+  describe("remembering whether the card is open", () => {
+    test("without a storageKey, nothing is stored or read", () => {
+      // "undefined" is what a missing key would be stored under
+      window.localStorage.setItem("undefined", "false");
+      render(
+        <CollapsibleCard title="Plain" testId="plain">
+          Body
+        </CollapsibleCard>,
+      );
+      const toggle = screen.getByTestId("plain-toggle");
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+      // had the card been stored, it would now be stored as open
+      expect(window.localStorage.getItem("undefined")).toBe("false");
+      expect(window.localStorage.length).toBe(1);
+    });
+
+    test("with a storageKey and nothing stored, defaultOpen applies, and opening and closing is stored", () => {
+      render(
+        <CollapsibleCard
+          title="Remembered"
+          defaultOpen={false}
+          storageKey="test.card"
+          testId="remembered"
+        >
+          Body
+        </CollapsibleCard>,
+      );
+      const toggle = screen.getByTestId("remembered-toggle");
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+      expect(window.localStorage.getItem("test.card")).toBeNull();
+
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+      expect(window.localStorage.getItem("test.card")).toBe("true");
+
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+      expect(window.localStorage.getItem("test.card")).toBe("false");
+    });
+
+    test("a card stored as open starts out open, even when defaultOpen is false", () => {
+      window.localStorage.setItem("test.card", "true");
+      render(
+        <CollapsibleCard
+          title="Remembered"
+          defaultOpen={false}
+          storageKey="test.card"
+          testId="remembered"
+        >
+          Body
+        </CollapsibleCard>,
+      );
+
+      expect(screen.getByTestId("remembered-toggle")).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      );
+      expect(screen.getByText("Body")).toBeVisible();
+    });
+
+    test("a card stored as closed starts out closed, even when defaultOpen is true", () => {
+      window.localStorage.setItem("test.card", "false");
+      render(
+        <CollapsibleCard title="Remembered" storageKey="test.card" testId="r">
+          Body
+        </CollapsibleCard>,
+      );
+
+      expect(screen.getByTestId("r-toggle")).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      );
+    });
+
+    test("a stored value that is not true or false is ignored", () => {
+      window.localStorage.setItem("test.card", "maybe");
+      render(
+        <>
+          <CollapsibleCard title="Open" storageKey="test.card" testId="open">
+            Body
+          </CollapsibleCard>
+          <CollapsibleCard
+            title="Closed"
+            defaultOpen={false}
+            storageKey="test.card"
+            testId="closed"
+          >
+            Body
+          </CollapsibleCard>
+        </>,
+      );
+
+      expect(screen.getByTestId("open-toggle")).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      );
+      expect(screen.getByTestId("closed-toggle")).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      );
+    });
+
+    test("works, without remembering, when local storage cannot be used", () => {
+      vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+        throw new Error("blocked");
+      });
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw new Error("blocked");
+      });
+      render(
+        <CollapsibleCard
+          title="Remembered"
+          defaultOpen={false}
+          storageKey="test.card"
+          testId="remembered"
+        >
+          Body
+        </CollapsibleCard>,
+      );
+      const toggle = screen.getByTestId("remembered-toggle");
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+      fireEvent.click(toggle);
+
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+    });
   });
 });
