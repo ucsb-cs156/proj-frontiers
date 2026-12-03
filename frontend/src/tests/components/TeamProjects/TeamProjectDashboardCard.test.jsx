@@ -12,6 +12,7 @@ import {
 } from "@tanstack/react-query";
 import axios from "axios";
 import AxiosMockAdapter from "axios-mock-adapter";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -141,12 +142,14 @@ describe("TeamProjectDashboardCard tests", () => {
     await openWithRows();
 
     expect(screen.getByTestId(`${prefix}-text`)).toHaveTextContent(
-      "Statistics about each team project's repository, from GitHub. Points are the sum of the labels, colored #FBCA04 and named with a whole number, on merged pull requests. Click a team to see its members on the Teams tab.",
+      "Statistics about each team project's repository, from GitHub. Points are the sum of the labels, colored #FBCA04 and named with a whole number, on merged pull requests. Click + to see each member's own numbers: the pull requests they opened, the code reviews they wrote, and the points of their merged pull requests. Click a team to see it on the Teams tab.",
     );
     const headers = screen
       .getAllByRole("columnheader")
       .map((header) => header.textContent);
     expect(headers).toEqual([
+      // the column of + buttons is named for screen readers only
+      "Members",
       "Team",
       "Repo",
       "Main branch CI/CD status",
@@ -156,6 +159,11 @@ describe("TeamProjectDashboardCard tests", () => {
       "Points",
     ]);
     expect(screen.getAllByRole("row")).toHaveLength(rows.length + 1);
+    expect(
+      screen
+        .getByTestId(`${prefix}-table-header-members`)
+        .querySelector("span"),
+    ).toHaveClass("visually-hidden");
 
     expect(cell(0, "openPullRequests")).toHaveTextContent(/^2$/);
     expect(cell(0, "mergedPullRequests")).toHaveTextContent(/^14$/);
@@ -383,5 +391,204 @@ describe("TeamProjectDashboardCard tests", () => {
     fireEvent.click(toggle());
     fireEvent.click(toggle());
     await waitFor(() => expect(axiosMock.history.get.length).toBe(2));
+  });
+
+  describe("members", () => {
+    const rowTestIds = () =>
+      screen
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) =>
+          row.getAttribute("data-testid").replace(`${prefix}-table-row-`, ""),
+        );
+    const membersButton = (row) =>
+      screen.getByTestId(`${prefix}-table-cell-row-${row}-col-members-button`);
+
+    test("each row has a + that shows its team's members under it, and hides them again", async () => {
+      await openWithRows();
+
+      const button = membersButton(0);
+      expect(button).toBe(
+        screen.getByRole("button", {
+          name: "Members of s26-01 on proj-courses-s26-01",
+        }),
+      );
+      expect(button).toHaveAttribute("aria-expanded", "false");
+      expect(button).toHaveClass("btn btn-outline-secondary btn-sm py-0 px-1");
+      const plus = button.querySelector("svg");
+      expect(plus).toHaveAttribute("aria-hidden", "true");
+      expect(rowTestIds()).toEqual(["0", "1", "2", "3", "4"]);
+
+      fireEvent.click(button);
+
+      expect(button).toHaveAttribute("aria-expanded", "true");
+      // the icon changes from + to -
+      expect(button.querySelector("svg")).toHaveAttribute(
+        "aria-hidden",
+        "true",
+      );
+      expect(button.querySelector("svg").innerHTML).not.toBe(plus.innerHTML);
+      expect(rowTestIds()).toEqual([
+        "0",
+        "0.0",
+        "0.1",
+        "0.2",
+        "1",
+        "2",
+        "3",
+        "4",
+      ]);
+
+      fireEvent.click(button);
+
+      expect(button).toHaveAttribute("aria-expanded", "false");
+      expect(button.querySelector("svg").innerHTML).toBe(plus.innerHTML);
+      expect(rowTestIds()).toEqual(["0", "1", "2", "3", "4"]);
+    });
+
+    test("a member's row has their GitHub login, their given name, and their own numbers", async () => {
+      await openWithRows();
+      fireEvent.click(membersButton(0));
+
+      const login = screen.getByTestId(
+        `${prefix}-table-cell-row-0.0-col-teamName-githubLogin`,
+      );
+      expect(login).toHaveTextContent(/^alicegaucho$/);
+      expect(login).toHaveClass("ms-3 text-nowrap");
+      expect(cell("0.0", "repoName")).toHaveTextContent(/^Alice$/);
+      expect(cell("0.0", "ciStatus")).toBeEmptyDOMElement();
+      expect(cell("0.0", "openPullRequests")).toHaveTextContent(/^1$/);
+      expect(cell("0.0", "mergedPullRequests")).toHaveTextContent(/^8$/);
+      expect(cell("0.0", "teamCodeReviews")).toHaveTextContent(/^5$/);
+      expect(cell("0.0", "points")).toHaveTextContent(/^13$/);
+      // a member's row has no + of its own, and no links
+      expect(cell("0.0", "members")).toBeEmptyDOMElement();
+      expect(cell("0.0", "teamName").querySelector("a")).toBeNull();
+      expect(cell("0.0", "repoName").querySelector("a")).toBeNull();
+
+      expect(cell("0.2", "repoName")).toHaveTextContent(/^Chris$/);
+      expect(cell("0.2", "points")).toHaveTextContent(/^8$/);
+    });
+
+    test("a member with no GitHub account is listed, with blank numbers", async () => {
+      await openWithRows();
+      fireEvent.click(membersButton(0));
+
+      const login = screen.getByTestId(
+        `${prefix}-table-cell-row-0.1-col-teamName-githubLogin`,
+      );
+      expect(login).toHaveTextContent(/^No GitHub account$/);
+      expect(login.querySelector("span")).toHaveClass("text-muted");
+      expect(cell("0.1", "repoName")).toHaveTextContent(/^Bob$/);
+      [
+        "openPullRequests",
+        "mergedPullRequests",
+        "teamCodeReviews",
+        "points",
+      ].forEach((column) => expect(cell("0.1", column)).toBeEmptyDOMElement());
+    });
+
+    test("the members of a repository GitHub did not give have blank numbers", async () => {
+      await openWithRows();
+      fireEvent.click(membersButton(4));
+
+      expect(
+        screen.getByTestId(
+          `${prefix}-table-cell-row-4.0-col-teamName-githubLogin`,
+        ),
+      ).toHaveTextContent(/^fran-ucsb$/);
+      expect(cell("4.0", "ciStatus")).toBeEmptyDOMElement();
+      [
+        "openPullRequests",
+        "mergedPullRequests",
+        "teamCodeReviews",
+        "points",
+      ].forEach((column) => expect(cell("4.0", column)).toBeEmptyDOMElement());
+    });
+
+    test("the + is a button that can be used with the keyboard", async () => {
+      const user = userEvent.setup();
+      await openWithRows();
+      const button = membersButton(1);
+      expect(button.tagName).toBe("BUTTON");
+      expect(button).toHaveAttribute("type", "button");
+
+      button.focus();
+      expect(button).toHaveFocus();
+      await user.keyboard("{Enter}");
+      expect(button).toHaveAttribute("aria-expanded", "true");
+      expect(rowTestIds()).toEqual([
+        "0",
+        "1",
+        "1.0",
+        "1.1",
+        "1.2",
+        "2",
+        "3",
+        "4",
+      ]);
+
+      await user.keyboard(" ");
+      expect(button).toHaveAttribute("aria-expanded", "false");
+      expect(rowTestIds()).toEqual(["0", "1", "2", "3", "4"]);
+    });
+
+    test("a team project whose team has no members has no +", async () => {
+      axiosMock
+        .onGet("/api/teamprojects/dashboard")
+        .reply(200, [{ ...rows[0], members: [] }, rows[1]]);
+      renderCard();
+      fireEvent.click(toggle());
+      await screen.findByTestId(`${prefix}-table`);
+
+      expect(cell(0, "members")).toBeEmptyDOMElement();
+      expect(membersButton(1)).toBeInTheDocument();
+    });
+
+    test("sorting a column sorts each team's members by it too", async () => {
+      await openWithRows();
+      fireEvent.click(membersButton(0));
+
+      fireEvent.click(
+        screen.getByTestId(
+          `${prefix}-table-header-teamCodeReviews-sort-header`,
+        ),
+      );
+
+      // numbers sort from the highest first; a member's blank number is lowest
+      expect(rowTestIds()).toEqual([
+        "0",
+        "0.0",
+        "0.2",
+        "0.1",
+        "2",
+        "1",
+        "3",
+        "4",
+      ]);
+    });
+
+    test("members stay shown when the statistics are refreshed", async () => {
+      await openWithRows();
+      fireEvent.click(membersButton(0));
+
+      fireEvent.click(screen.getByTestId(`${prefix}-refresh-button`));
+      await waitFor(() => expect(axiosMock.history.get.length).toBe(2));
+      await waitFor(() =>
+        expect(screen.getByTestId(`${prefix}-refresh-button`)).toBeEnabled(),
+      );
+
+      expect(membersButton(0)).toHaveAttribute("aria-expanded", "true");
+      expect(rowTestIds()).toEqual([
+        "0",
+        "0.0",
+        "0.1",
+        "0.2",
+        "1",
+        "2",
+        "3",
+        "4",
+      ]);
+    });
   });
 });

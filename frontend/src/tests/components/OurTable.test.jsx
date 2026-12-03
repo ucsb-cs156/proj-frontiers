@@ -109,6 +109,83 @@ describe("OurTable tests", () => {
       expect(col1Row0).toHaveTextContent("Hello");
     });
 
+    describe("nested rows", () => {
+      const teams = [
+        {
+          col1: "Team A",
+          col2: "two members",
+          members: [
+            { col1: "a1", col2: "first" },
+            { col1: "a2", col2: "second" },
+          ],
+        },
+        { col1: "Team B", col2: "no members", members: [] },
+      ];
+      const expander = {
+        id: "expander",
+        header: "Expand",
+        cell: ({ row }) =>
+          row.getCanExpand() ? (
+            <button onClick={row.getToggleExpandedHandler()}>
+              {row.getIsExpanded() ? "Hide" : "Show"} {row.original.col1}
+            </button>
+          ) : null,
+      };
+      const nestedColumns = [
+        expander,
+        { header: "Column 1", accessorKey: "col1", id: "col1" },
+        { header: "Column 2", accessorKey: "col2", id: "col2" },
+      ];
+      const rowTestIds = () =>
+        screen
+          .getAllByRole("row")
+          .slice(1)
+          .map((row) => row.getAttribute("data-testid"));
+
+      test("are shown, under their row, only while it is expanded", () => {
+        render(
+          <OurTable
+            columns={nestedColumns}
+            data={teams}
+            getSubRows={(row) => row.members}
+            testid="nested"
+          />,
+        );
+
+        expect(rowTestIds()).toEqual(["nested-row-0", "nested-row-1"]);
+        // a row with no nested rows cannot be expanded
+        expect(screen.getAllByRole("button")).toHaveLength(1);
+
+        fireEvent.click(screen.getByRole("button", { name: "Show Team A" }));
+
+        expect(rowTestIds()).toEqual([
+          "nested-row-0",
+          "nested-row-0.0",
+          "nested-row-0.1",
+          "nested-row-1",
+        ]);
+        expect(
+          screen.getByTestId("nested-cell-row-0.1-col-col1"),
+        ).toHaveTextContent("a2");
+        expect(
+          screen.getByTestId("nested-cell-row-0.1-col-col2"),
+        ).toHaveTextContent("second");
+
+        fireEvent.click(screen.getByRole("button", { name: "Hide Team A" }));
+
+        expect(rowTestIds()).toEqual(["nested-row-0", "nested-row-1"]);
+      });
+
+      test("are not made without getSubRows", () => {
+        render(
+          <OurTable columns={nestedColumns} data={teams} testid="nested" />,
+        );
+
+        expect(rowTestIds()).toEqual(["nested-row-0", "nested-row-1"]);
+        expect(screen.queryAllByRole("button")).toHaveLength(0);
+      });
+    });
+
     test("placeholder headers work properly", async () => {
       render(
         <OurTable

@@ -1,5 +1,6 @@
 import React from "react";
 import { Button, Card } from "react-bootstrap";
+import { GoDash, GoPlus } from "react-icons/go";
 import { Link } from "react-router";
 
 import CiStatus from "main/components/TeamProjects/CiStatus";
@@ -27,7 +28,9 @@ function NotAvailable() {
 // Statistics from GitHub about team projects' repositories, as the backend
 // gives them for the Team Project Dashboard: one row per team project, with
 // ciStatus, openPullRequests, mergedPullRequests, teamCodeReviews, points, and
-// error for a repository that GitHub did not give.
+// error for a repository that GitHub did not give; and members, the members of
+// the team, each with githubLogin, firstName, and their own openPullRequests,
+// mergedPullRequests, codeReviews and points, which are null when not known.
 //
 // GitHub is only asked while `enabled` (e.g. while the card showing this is
 // open), and the answer is kept for STALE_TIME, so that showing it again does
@@ -36,6 +39,9 @@ function NotAvailable() {
 // queryKey, url, params: the query, and the GET request that answers it.
 // showTeam: whether there is a Team column, linking to the team on the Teams
 // tab.
+// showMembers: whether each row has a + button that shows the members' rows
+// under it: their GitHub login in the Team column, their given name in the
+// Repo column, and their own numbers.
 // introText: shown above the table, if given.
 // emptyText: shown instead of the table when there are no team projects.
 export default function TeamProjectStats({
@@ -44,6 +50,7 @@ export default function TeamProjectStats({
   params,
   enabled,
   showTeam = false,
+  showMembers = false,
   introText,
   emptyText,
   testIdPrefix = "TeamProjectStats",
@@ -69,13 +76,41 @@ export default function TeamProjectStats({
     },
   );
 
-  const statistic = (accessorKey, header) => ({
+  // A row nested under a team project's row is one of the team's members.
+  const isMember = (row) => row.depth > 0;
+
+  // A team project's number is in accessorKey, and a member's own number in
+  // memberKey; a member's is null when it is not known, and is left blank.
+  const statistic = (accessorKey, header, memberKey = accessorKey) => ({
     header,
-    accessorKey,
+    accessorFn: (data) => data[accessorKey] ?? data[memberKey],
     id: accessorKey,
     cell: ({ row, getValue }) =>
       row.original.error ? <NotAvailable /> : getValue(),
   });
+
+  const membersColumn = {
+    header: () => <span className="visually-hidden">Members</span>,
+    id: "members",
+    cell: ({ row }) =>
+      row.getCanExpand() && (
+        <Button
+          variant="outline-secondary"
+          size="sm"
+          className="py-0 px-1"
+          onClick={row.getToggleExpandedHandler()}
+          aria-expanded={row.getIsExpanded()}
+          aria-label={`Members of ${row.original.teamName} on ${row.original.repoName}`}
+          data-testid={`${testIdPrefix}-table-cell-row-${row.id}-col-members-button`}
+        >
+          {row.getIsExpanded() ? (
+            <GoDash aria-hidden="true" />
+          ) : (
+            <GoPlus aria-hidden="true" />
+          )}
+        </Button>
+      ),
+  };
 
   // Team and repository names are kept on one line; otherwise a narrow column
   // breaks names like s26-01 at the hyphen.
@@ -83,57 +118,75 @@ export default function TeamProjectStats({
     header: "Team",
     accessorKey: "teamName",
     id: "teamName",
-    cell: ({ row }) => (
-      <Link
-        to={teamsTabLink(row.original.teamId)}
-        className="text-nowrap"
-        data-testid={`${testIdPrefix}-table-cell-row-${row.index}-col-teamName-link`}
-      >
-        {row.original.teamName}
-      </Link>
-    ),
+    cell: ({ row }) =>
+      isMember(row) ? (
+        <span
+          className="ms-3 text-nowrap"
+          data-testid={`${testIdPrefix}-table-cell-row-${row.id}-col-teamName-githubLogin`}
+        >
+          {row.original.githubLogin ?? (
+            <span className="text-muted">No GitHub account</span>
+          )}
+        </span>
+      ) : (
+        <Link
+          to={teamsTabLink(row.original.teamId)}
+          className="text-nowrap"
+          data-testid={`${testIdPrefix}-table-cell-row-${row.id}-col-teamName-link`}
+        >
+          {row.original.teamName}
+        </Link>
+      ),
   };
 
   const columns = [
+    ...(showMembers ? [membersColumn] : []),
     ...(showTeam ? [teamColumn] : []),
     {
       header: "Repo",
       accessorKey: "repoName",
       id: "repoName",
-      cell: ({ row }) => (
-        <a
-          href={row.original.repoUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-nowrap"
-          data-testid={`${testIdPrefix}-table-cell-row-${row.index}-col-repoName-link`}
-        >
-          {row.original.repoName}
-        </a>
-      ),
+      cell: ({ row }) =>
+        isMember(row) ? (
+          row.original.firstName
+        ) : (
+          <a
+            href={row.original.repoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-nowrap"
+            data-testid={`${testIdPrefix}-table-cell-row-${row.id}-col-repoName-link`}
+          >
+            {row.original.repoName}
+          </a>
+        ),
     },
     {
       header: "Main branch CI/CD status",
       accessorKey: "ciStatus",
       id: "ciStatus",
-      cell: ({ row }) =>
-        row.original.error ? (
+      cell: ({ row }) => {
+        if (isMember(row)) {
+          return null;
+        }
+        return row.original.error ? (
           <span
             className="text-danger"
-            data-testid={`${testIdPrefix}-table-cell-row-${row.index}-col-ciStatus-error`}
+            data-testid={`${testIdPrefix}-table-cell-row-${row.id}-col-ciStatus-error`}
           >
             {row.original.error}
           </span>
         ) : (
           <CiStatus
             ciStatus={row.original.ciStatus}
-            testId={`${testIdPrefix}-table-cell-row-${row.index}-col-ciStatus-status`}
+            testId={`${testIdPrefix}-table-cell-row-${row.id}-col-ciStatus-status`}
           />
-        ),
+        );
+      },
     },
     statistic("openPullRequests", "Open PRs"),
     statistic("mergedPullRequests", "Merged PRs"),
-    statistic("teamCodeReviews", "Team code reviews"),
+    statistic("teamCodeReviews", "Team code reviews", "codeReviews"),
     statistic("points", "Points"),
   ];
 
@@ -185,6 +238,7 @@ export default function TeamProjectStats({
       <OurTable
         data={rows}
         columns={columns}
+        getSubRows={showMembers ? (row) => row.members : undefined}
         testid={`${testIdPrefix}-table`}
       />
     </>
