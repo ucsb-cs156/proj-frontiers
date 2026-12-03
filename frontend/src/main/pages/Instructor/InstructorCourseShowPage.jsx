@@ -13,6 +13,7 @@ import EnrollmentTabComponent from "main/components/TabComponent/EnrollmentTabCo
 import StaffTabComponent from "main/components/TabComponent/StaffTabComponent";
 import GithubSettingIcon from "main/components/Common/GithubSettingIcon";
 import TeamsTabComponent from "main/components/TabComponent/TeamsTabComponent";
+import TeamProjectsTabComponent from "main/components/TabComponent/TeamProjectsTabComponent";
 import { CourseWarningBanner } from "main/components/Courses/CourseWarningBanner";
 import SettingsTabComponent from "main/components/TabComponent/SettingsTabComponent";
 import JobTabComponent from "main/components/TabComponent/JobTabComponent";
@@ -60,12 +61,19 @@ export default function InstructorCourseShowPage({
 
   // Which tabs there are depends on the course options, which anyone who can
   // manage the course can read. Staff (the view with no Settings tab) only get
-  // the New Assignments tab so far, so for them every other option is treated
-  // as off when deciding which tabs to show.
+  // the New Assignments and Team Projects tabs so far, so for them every other
+  // option is treated as off when deciding which tabs to show.
   const { data: allCourseOptions } = useCourseOptions(courseId);
   const courseOptions = showSettingsTab
     ? allCourseOptions
-    : { NEW_ASSIGNMENT_FEATURES: allCourseOptions.NEW_ASSIGNMENT_FEATURES };
+    : {
+        NEW_ASSIGNMENT_FEATURES: allCourseOptions.NEW_ASSIGNMENT_FEATURES,
+        TRACK_TEAM_PROJECTS: allCourseOptions.TRACK_TEAM_PROJECTS,
+      };
+
+  // The Team Projects tab is only shown when the TRACK_TEAM_PROJECTS course
+  // option is enabled.
+  const showTeamProjectsTab = courseOptions.TRACK_TEAM_PROJECTS === true;
 
   // When the TRANSLATE_SECTIONS course option is enabled, section values in the
   // student lists are shown with their labels, for staff as well as for
@@ -116,6 +124,7 @@ export default function InstructorCourseShowPage({
   const requestedTab = searchParams.get("tab");
   const visibleTabs = COURSE_TABS.filter(
     (tab) =>
+      (tab !== "team-projects" || showTeamProjectsTab) &&
       (tab !== "sections" || showSectionsTab) &&
       (tab !== "new-assignments" || showNewAssignmentsTab) &&
       (tab !== "dokku" || showDokkuTab) &&
@@ -276,8 +285,24 @@ export default function InstructorCourseShowPage({
             testIdPrefix={testId}
             currentUser={currentUser}
             canManageTeams={canManageTeams}
+            highlightedTeamId={searchParams.get("team")}
           />
         </Tab>
+        {showTeamProjectsTab && (
+          // mounted when first shown, so that nothing on it, such as the
+          // statistics from GitHub, is loaded until it is
+          <Tab
+            eventKey={"team-projects"}
+            title={"Team Projects"}
+            className="pt-2"
+            mountOnEnter={true}
+          >
+            <TeamProjectsTabComponent
+              courseId={courseId}
+              testIdPrefix={testId}
+            />
+          </Tab>
+        )}
         {showSectionsTab && (
           <Tab eventKey={"sections"} title={"Sections"} className="pt-2">
             <SectionsTabComponent courseId={courseId} testIdPrefix={testId} />
