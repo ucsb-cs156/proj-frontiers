@@ -169,7 +169,7 @@ describe("StaffTabComponent Tests", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-    test("opening the dialog for the first time shows no error", async () => {
+  test("opening the dialog for the first time shows no error", async () => {
     axiosMock
       .onGet("/api/coursestaff/course?courseId=7")
       .reply(200, courseStaffFixtures.oneStaff);
