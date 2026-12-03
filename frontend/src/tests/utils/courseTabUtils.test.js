@@ -22,6 +22,7 @@ describe("courseTabUtils tests", () => {
       "students",
       "staff",
       "teams",
+      "team-projects",
       "emails",
       "sections",
       "assignments",

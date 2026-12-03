@@ -1,4 +1,10 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
 import { teamsFixtures } from "fixtures/TeamsFixtures";
 import TeamsTable from "main/components/Teams/TeamsTable";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -609,6 +615,49 @@ describe("TeamsTable tests", () => {
       "GitHub Login",
     ];
 
+    test("the course staff are loaded under their own query key, with no members until they arrive", async () => {
+      let respond;
+      axiosMock
+        .onGet("/api/coursestaff/course?courseId=12")
+        .reply(() => new Promise((resolve) => (respond = resolve)));
+      axiosMock.onGet("/api/rosterstudents/course/12").reply(200, []);
+
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter>
+            <TeamsTable
+              teams={[teamsFixtures.staffTeam]}
+              currentUser={currentUserFixtures.instructorUser}
+              courseId="12"
+              testIdPrefix={testId}
+            />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+
+      // while the course staff load, the staff team shows no members
+      expect(
+        screen.getByTestId(`${testId}-7-members-table`),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByTestId(`${testId}-7-members-table-cell-row-0-col-id`),
+      ).not.toBeInTheDocument();
+
+      await waitFor(() => expect(respond).toBeDefined());
+      await act(async () =>
+        respond([200, courseStaffFixtures.staffWithEachStatus]),
+      );
+
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(`${testId}-7-members-table-cell-row-0-col-id`),
+        ).toHaveTextContent("1"),
+      );
+      expect(
+        queryClient.getQueryData(["/api/coursestaff/course?courseId=12"]),
+      ).toEqual(courseStaffFixtures.staffWithEachStatus);
+    });
+
     test("a staff team shows the course staff as its members, with no add or remove controls", async () => {
       axiosMock
         .onGet("/api/coursestaff/course?courseId=12")
@@ -876,5 +925,114 @@ describe("TeamsTable tests", () => {
     // the header itself still toggles
     fireEvent.click(header);
     expect(header).toHaveAttribute("aria-expanded", "true");
+  });
+
+  describe("a highlighted team", () => {
+    let scrollIntoView;
+    let focus;
+
+    beforeEach(() => {
+      // jsdom does not scroll
+      scrollIntoView = vi.fn();
+      Element.prototype.scrollIntoView = scrollIntoView;
+      focus = vi.spyOn(HTMLElement.prototype, "focus");
+      axiosMock.onGet("/api/rosterstudents/course/12").reply(200, []);
+    });
+
+    afterEach(() => {
+      delete Element.prototype.scrollIntoView;
+      focus.mockRestore();
+    });
+
+    const renderTable = (teams, highlightedTeamId, instructorView = true) => (
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <TeamsTable
+            teams={teams}
+            currentUser={currentUserFixtures.instructorUser}
+            courseId="12"
+            testIdPrefix={testId}
+            instructorView={instructorView}
+            highlightedTeamId={highlightedTeamId}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    const headerOf = (teamId) =>
+      screen.getByTestId(`${testId}-${teamId}-name`).closest("button");
+
+    test("is opened, highlighted, scrolled to and focused", () => {
+      render(renderTable(teamsFixtures.teams, "4"));
+
+      const item = screen.getByTestId(`${testId}-4-item`);
+      expect(item).toHaveClass("accordion-item border border-3 border-warning");
+      expect(headerOf(4)).toHaveAttribute("aria-expanded", "true");
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(scrollIntoView.mock.contexts[0]).toBe(item);
+      expect(scrollIntoView).toHaveBeenCalledWith({
+        behavior: "smooth",
+        block: "start",
+      });
+      expect(document.activeElement).toBe(headerOf(4));
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+
+      // the other teams are as they would be
+      expect(screen.getByTestId(`${testId}-3-item`)).not.toHaveClass(
+        "border-warning",
+      );
+      expect(headerOf(3)).toHaveAttribute("aria-expanded", "false");
+    });
+
+    test("can be the first team", () => {
+      render(renderTable(teamsFixtures.teams, "3"));
+
+      expect(screen.getByTestId(`${testId}-3-item`)).toHaveClass(
+        "border-warning",
+      );
+      expect(headerOf(3)).toHaveAttribute("aria-expanded", "true");
+      expect(headerOf(4)).toHaveAttribute("aria-expanded", "false");
+      expect(scrollIntoView.mock.contexts[0]).toBe(
+        screen.getByTestId(`${testId}-3-item`),
+      );
+    });
+
+    test("is highlighted once the teams have loaded", () => {
+      const { rerender } = render(renderTable([], "4"));
+      expect(scrollIntoView).not.toHaveBeenCalled();
+
+      rerender(renderTable(teamsFixtures.teams, "4"));
+
+      expect(headerOf(4)).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByTestId(`${testId}-4-item`)).toHaveClass(
+        "border-warning",
+      );
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(headerOf(4));
+    });
+
+    test("that is not among the teams changes nothing", () => {
+      render(renderTable(teamsFixtures.teams, "999"));
+
+      expect(headerOf(3)).toHaveAttribute("aria-expanded", "false");
+      expect(headerOf(4)).toHaveAttribute("aria-expanded", "false");
+      expect(screen.getByTestId(`${testId}-3-item`)).toHaveAttribute(
+        "class",
+        "accordion-item",
+      );
+      expect(screen.getByTestId(`${testId}-4-item`)).toHaveAttribute(
+        "class",
+        "accordion-item",
+      );
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    test("is not needed: with none, no team is open", () => {
+      render(renderTable(teamsFixtures.teams, undefined));
+
+      expect(headerOf(3)).toHaveAttribute("aria-expanded", "false");
+      expect(headerOf(4)).toHaveAttribute("aria-expanded", "false");
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
   });
 });
