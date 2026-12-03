@@ -9,5 +9,8 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
 
   Optional<Course> findByInstallationId(String installationId);
 
+  /** Every course linked to this installation of the GitHub App, i.e. to its organization. */
+  List<Course> findAllByInstallationId(String installationId);
+
   List<Course> findByInstructorEmail(String instructorEmail);
 }

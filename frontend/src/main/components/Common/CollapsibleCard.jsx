@@ -2,6 +2,8 @@ import React, { useId, useState } from "react";
 import { Card } from "react-bootstrap";
 import { BsChevronDown, BsChevronRight } from "react-icons/bs";
 
+import { getStoredOpen, storeOpen } from "main/utils/collapsibleCardUtils";
+
 /**
  * A card whose body can be closed, and opened again, by clicking anywhere on
  * its header line.
@@ -26,6 +28,14 @@ import { BsChevronDown, BsChevronRight } from "react-icons/bs";
  * className: passed on to the card, e.g. "mt-3".
  * testId: the data-testid of the card; its button is `${testId}-toggle` and
  * its body is `${testId}-body`.
+ * storageKey: if given, the key under which whether the card is open is kept
+ * in the browser's local storage, so that the card is opened or closed as it
+ * was left the next time the page is shown. Until the card has been opened or
+ * closed, defaultOpen applies.
+ * onOpenChange: if given, called with true or false each time the card is
+ * opened or closed, e.g. to load what the card shows only once it is open.
+ * A card that needs to know whether it starts out open can find out with
+ * getStoredOpen(storageKey, defaultOpen), as the card itself does.
  */
 export default function CollapsibleCard({
   title,
@@ -33,8 +43,22 @@ export default function CollapsibleCard({
   defaultOpen = true,
   className,
   testId = "CollapsibleCard",
+  storageKey,
+  onOpenChange,
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useState(() =>
+    getStoredOpen(storageKey, defaultOpen),
+  );
+  const toggle = () => {
+    const nowOpen = !open;
+    setOpen(nowOpen);
+    if (storageKey) {
+      storeOpen(storageKey, nowOpen);
+    }
+    if (onOpenChange) {
+      onOpenChange(nowOpen);
+    }
+  };
   const id = useId();
   const toggleId = `${id}-toggle`;
   const bodyId = `${id}-body`;
@@ -49,7 +73,7 @@ export default function CollapsibleCard({
           className="d-flex w-100 align-items-center justify-content-between border-0 bg-transparent text-start text-reset fw-medium px-3 py-2"
           aria-expanded={open}
           aria-controls={bodyId}
-          onClick={() => setOpen(!open)}
+          onClick={toggle}
           data-testid={`${testId}-toggle`}
         >
           <span>{title}</span>

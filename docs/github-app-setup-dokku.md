@@ -76,9 +76,15 @@ Under Organization, select the following permissions:
 
 ## Subscribe to Webhook Events
 
-Then, scroll further and under "Subscribe to Events" select "Organization"
+Then, scroll further and under "Subscribe to Events" select:
+- Organization (lets Frontiers see when students and staff join the course's organization)
+- Repository (lets Frontiers keep its repo cache, the list of the organization's repositories, up to date when a repository is created, deleted or renamed; it needs only the Metadata permission above)
 
 ![image](https://github.com/user-attachments/assets/65491ad0-ef2b-4542-891b-852365f2366b)
+
+(The screenshot shows only Organization; check Repository too.)
+
+If your GitHub App already exists, open its settings on GitHub (**Settings > Developer settings > GitHub Apps > Edit**), check **Repository** under "Subscribe to events", and click **Save changes**. This adds no permission, so the organizations that installed the app should not have to approve anything; if GitHub does ask an organization owner to approve the change, repository events from that organization arrive only after they do. Then click **Refresh Repo Cache** once in each course with team projects, to load the repositories that already exist.
 
 ## Final Settings, Client Id, Client Secret
 

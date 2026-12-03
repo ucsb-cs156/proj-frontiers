@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import edu.ucsb.cs156.frontiers.ControllerTestCase;
 import edu.ucsb.cs156.frontiers.annotations.WithInstructorCoursePermissions;
 import edu.ucsb.cs156.frontiers.annotations.WithStaffCoursePermissions;
+import edu.ucsb.cs156.frontiers.annotations.WithStudentCoursePermissions;
 import edu.ucsb.cs156.frontiers.entities.Course;
 import edu.ucsb.cs156.frontiers.entities.CourseOption;
 import edu.ucsb.cs156.frontiers.enums.School;
@@ -74,6 +75,7 @@ public class CourseOptionsControllerTests extends ControllerTestCase {
     expected.put("NEW_ASSIGNMENT_FEATURES", false);
     expected.put("ENABLE_EDUDORA", false);
     expected.put("ENABLE_CATME", false);
+    expected.put("TRACK_TEAM_PROJECTS", false);
     assertEquals(mapper.writeValueAsString(expected), response.getResponse().getContentAsString());
   }
 
@@ -353,6 +355,7 @@ public class CourseOptionsControllerTests extends ControllerTestCase {
     expected.put("NEW_ASSIGNMENT_FEATURES", false);
     expected.put("ENABLE_EDUDORA", false);
     expected.put("ENABLE_CATME", false);
+    expected.put("TRACK_TEAM_PROJECTS", false);
     assertEquals(mapper.writeValueAsString(expected), response.getResponse().getContentAsString());
   }
 
@@ -384,6 +387,98 @@ public class CourseOptionsControllerTests extends ControllerTestCase {
     expected.put("NEW_ASSIGNMENT_FEATURES", false);
     expected.put("ENABLE_EDUDORA", false);
     expected.put("ENABLE_CATME", false);
+    expected.put("TRACK_TEAM_PROJECTS", false);
     assertEquals(mapper.writeValueAsString(expected), response.getResponse().getContentAsString());
+  }
+
+  @Test
+  @WithStudentCoursePermissions
+  public void studentsCanReadTheStudentReadableOptions_defaultOff() throws Exception {
+    when(courseRepository.findById(eq(1L))).thenReturn(Optional.of(course));
+    when(courseOptionRepository.findByCourseIdAndOption(eq(1L), eq("TRACK_TEAM_PROJECTS")))
+        .thenReturn(Optional.empty());
+
+    MvcResult response =
+        mockMvc
+            .perform(get("/api/course/options/student").param("courseId", "1"))
+            .andExpect(status().isOk())
+            .andReturn();
+
+    assertEquals(
+        mapper.writeValueAsString(Map.of("TRACK_TEAM_PROJECTS", false)),
+        response.getResponse().getContentAsString());
+  }
+
+  @Test
+  @WithStudentCoursePermissions
+  public void studentsCanReadTheStudentReadableOptions_on() throws Exception {
+    when(courseRepository.findById(eq(1L))).thenReturn(Optional.of(course));
+    when(courseOptionRepository.findByCourseIdAndOption(eq(1L), eq("TRACK_TEAM_PROJECTS")))
+        .thenReturn(
+            Optional.of(
+                CourseOption.builder()
+                    .courseId(1L)
+                    .option("TRACK_TEAM_PROJECTS")
+                    .enabled(true)
+                    .build()));
+
+    MvcResult response =
+        mockMvc
+            .perform(get("/api/course/options/student").param("courseId", "1"))
+            .andExpect(status().isOk())
+            .andReturn();
+
+    assertEquals(
+        mapper.writeValueAsString(Map.of("TRACK_TEAM_PROJECTS", true)),
+        response.getResponse().getContentAsString());
+    verify(courseOptionRepository, never()).findByCourseId(any());
+  }
+
+  @Test
+  @WithStaffCoursePermissions
+  public void staffCanReadTheStudentReadableOptions() throws Exception {
+    when(courseRepository.findById(eq(1L))).thenReturn(Optional.of(course));
+    when(courseOptionRepository.findByCourseIdAndOption(eq(1L), eq("TRACK_TEAM_PROJECTS")))
+        .thenReturn(Optional.empty());
+
+    mockMvc
+        .perform(get("/api/course/options/student").param("courseId", "1"))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  @WithMockUser(roles = {"USER"})
+  public void usersWhoAreNotMembersOfTheCourseCannotReadTheStudentReadableOptions()
+      throws Exception {
+    mockMvc
+        .perform(get("/api/course/options/student").param("courseId", "1"))
+        .andExpect(status().isForbidden());
+    verify(courseOptionRepository, never()).findByCourseIdAndOption(any(), any());
+  }
+
+  @Test
+  @WithStudentCoursePermissions
+  public void studentReadableOptions_missingCourse_returnsNotFound() throws Exception {
+    when(courseRepository.findById(eq(99L))).thenReturn(Optional.empty());
+
+    MvcResult response =
+        mockMvc
+            .perform(get("/api/course/options/student").param("courseId", "99"))
+            .andExpect(status().isNotFound())
+            .andReturn();
+
+    assertEquals(
+        mapper.writeValueAsString(
+            Map.of("type", "EntityNotFoundException", "message", "Course with id 99 not found")),
+        response.getResponse().getContentAsString());
+    verify(courseOptionRepository, never()).findByCourseIdAndOption(any(), any());
+  }
+
+  @Test
+  @WithStudentCoursePermissions
+  public void studentsCannotReadTheOtherOptions() throws Exception {
+    mockMvc
+        .perform(get("/api/course/options").param("courseId", "1"))
+        .andExpect(status().isForbidden());
   }
 }

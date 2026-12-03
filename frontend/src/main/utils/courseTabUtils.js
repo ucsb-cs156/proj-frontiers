@@ -8,6 +8,7 @@ export const COURSE_TABS = [
   "students",
   "staff",
   "teams",
+  "team-projects",
   "emails",
   "sections",
   "assignments",
