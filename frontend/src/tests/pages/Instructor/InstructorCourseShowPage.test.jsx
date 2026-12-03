@@ -431,6 +431,122 @@ describe("InstructorCourseShowPage tests", () => {
       ),
     ).toBeInTheDocument();
   });
+  test("staff Delete buttons stay disabled until the course's details have loaded", async () => {
+    setupInstructorUser();
+    // the course's details arrive only when the test calls sendCourse()
+    let sendCourse;
+    axiosMock.onGet("/api/courses/7").reply(
+      () =>
+        new Promise((resolve) => {
+          sendCourse = () =>
+            resolve([
+              200,
+              {
+                ...coursesFixtures.oneCourseWithEachStatus[0],
+                instructorEmail:
+                  courseStaffFixtures.staffWithEachStatus[1].email,
+              },
+            ]);
+        }),
+    );
+    axiosMock
+      .onGet("/api/coursestaff/course?courseId=7")
+      .reply(200, courseStaffFixtures.staffWithEachStatus);
+    axiosMock.onGet("/api/courses/warnings/7").reply(200, {
+      showOrganizationAgeWarning: false,
+    });
+    axiosMock.onGet("/api/rosterstudents/course/7").reply(200, []);
+    axiosMock.onGet("/api/teams/all?courseId=7").reply(200, []);
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/instructor/courses/7"]}>
+          <Routes>
+            <Route
+              path="/instructor/courses/:id"
+              element={<InstructorCourseShowPage />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole("tab", { name: "Staff" }));
+
+    // the staff list is here but the course isn't: every Delete button is disabled,
+    // including the one on the (not yet known) instructor's row
+    expect(
+      await screen.findByTestId(
+        "InstructorCourseShowPage-CourseStaffTable-cell-row-1-col-Delete-button",
+      ),
+    ).toBeDisabled();
+    expect(
+      screen.getByTestId(
+        "InstructorCourseShowPage-CourseStaffTable-cell-row-0-col-Delete-button",
+      ),
+    ).toBeDisabled();
+
+    await waitFor(() => expect(sendCourse).toBeDefined());
+    sendCourse();
+
+    expect(
+      await screen.findByTestId(
+        "InstructorCourseShowPage-CourseStaffTable-cell-row-1-col-Delete-instructor",
+      ),
+    ).toHaveTextContent("Instructor");
+    expect(
+      screen.getByTestId(
+        "InstructorCourseShowPage-CourseStaffTable-cell-row-0-col-Delete-button",
+      ),
+    ).toBeEnabled();
+  });
+
+  test("staff tab shows Instructor instead of a Delete button for the course's instructor", async () => {
+    setupInstructorUser();
+    axiosMock.onGet("/api/courses/7").reply(200, {
+      ...coursesFixtures.oneCourseWithEachStatus[0],
+      instructorEmail: courseStaffFixtures.staffWithEachStatus[1].email,
+    });
+    axiosMock
+      .onGet("/api/coursestaff/course?courseId=7")
+      .reply(200, courseStaffFixtures.staffWithEachStatus);
+    axiosMock.onGet("/api/courses/warnings/7").reply(200, {
+      showOrganizationAgeWarning: false,
+    });
+    axiosMock.onGet("/api/rosterstudents/course/7").reply(200, []);
+    axiosMock.onGet("/api/teams/all?courseId=7").reply(200, []);
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/instructor/courses/7"]}>
+          <Routes>
+            <Route
+              path="/instructor/courses/:id"
+              element={<InstructorCourseShowPage />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole("tab", { name: "Staff" }));
+
+    expect(
+      await screen.findByTestId(
+        "InstructorCourseShowPage-CourseStaffTable-cell-row-1-col-Delete-instructor",
+      ),
+    ).toHaveTextContent("Instructor");
+    expect(
+      screen.queryByTestId(
+        "InstructorCourseShowPage-CourseStaffTable-cell-row-1-col-Delete-button",
+      ),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByTestId(
+        "InstructorCourseShowPage-CourseStaffTable-cell-row-0-col-Delete-button",
+      ),
+    ).toBeInTheDocument();
+  });
   test("header displays correct info when course is loaded without an installationId", async () => {
     setupInstructorUser();
 
@@ -1758,6 +1874,107 @@ describe("InstructorCourseShowPage tests", () => {
     });
   });
 
+  describe("CATME tab", () => {
+    const setupCourse7WithCatmeOption = (enableCatme) => {
+      setupInstructorUser();
+      axiosMock.onGet("/api/courses/7").reply(200, {
+        ...coursesFixtures.severalCourses[0],
+        id: 7,
+      });
+      axiosMock.onGet("/api/course/options").reply(200, {
+        ENABLE_CANVAS: false,
+        TRANSLATE_SECTIONS: false,
+        DOKKU_MANAGER: false,
+        ENABLE_EDUDORA: false,
+        ENABLE_CATME: enableCatme,
+      });
+    };
+
+    const renderPage = () =>
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={["/instructor/courses/7"]}>
+            <Routes>
+              <Route
+                path="/instructor/courses/:id"
+                element={<InstructorCourseShowPage />}
+              />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+
+    test("is shown, between Downloads and Settings, when the ENABLE_CATME option is enabled", async () => {
+      setupCourse7WithCatmeOption(true);
+
+      renderPage();
+
+      const catmeTab = await screen.findByRole("tab", { name: "CATME" });
+      expect(catmeTab).toHaveAttribute("data-rr-ui-event-key", "catme");
+      const tabNames = screen.getAllByRole("tab").map((tab) => tab.textContent);
+      expect(tabNames).toEqual([
+        "Students",
+        "Staff",
+        "Teams",
+        "Assignments",
+        "Jobs",
+        "Downloads",
+        "CATME",
+        "Settings",
+      ]);
+
+      fireEvent.click(catmeTab);
+      expect(catmeTab).toHaveAttribute("aria-selected", "true");
+      const tab = screen.getByTestId(
+        "InstructorCourseShowPage-catme-tab-component",
+      );
+      expect(tab.parentElement).toHaveClass("pt-2");
+      expect(tab).toHaveTextContent("Download CSV Roster in CATME format");
+      expect(
+        screen.queryByText("CATME features coming soon"),
+      ).not.toBeInTheDocument();
+    });
+
+    test("is hidden when the ENABLE_CATME option is disabled", async () => {
+      setupCourse7WithCatmeOption(false);
+
+      renderPage();
+
+      await screen.findByTestId("InstructorCourseShowPage-title");
+      await waitFor(() =>
+        expect(
+          axiosMock.history.get.some(
+            (request) => request.url === "/api/course/options",
+          ),
+        ).toBe(true),
+      );
+
+      expect(
+        screen.queryByRole("tab", { name: "CATME" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId("InstructorCourseShowPage-catme-tab-component"),
+      ).not.toBeInTheDocument();
+    });
+
+    test("is hidden when the ENABLE_CATME option is not strictly true", async () => {
+      setupCourse7WithCatmeOption("unexpected");
+
+      renderPage();
+
+      await screen.findByTestId("InstructorCourseShowPage-title");
+      await waitFor(() =>
+        expect(
+          queryClient.getQueryData(["/api/course/options/?courseId=7"]),
+        ).toEqual(expect.objectContaining({ ENABLE_CATME: "unexpected" })),
+      );
+
+      expect(
+        screen.queryByRole("tab", { name: "CATME" }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
   test("shows the Slack tab when SLACK_INTEGRATION is enabled and a token is set; loads Slack data only when the tab is opened", async () => {
     setupInstructorUser();
     axiosMock.onGet("/api/courses/7").reply(200, {
@@ -2300,6 +2517,24 @@ describe("InstructorCourseShowPage tests", () => {
       ).not.toBeInTheDocument();
       expect(screen.getByTestId("location-probe").textContent).toBe(
         "/instructor/courses/7?tab=edudora",
+      );
+    });
+
+    test("?tab=catme shows the Assignments tab when the Enable CATME option is off", async () => {
+      setupCourse7({ ENABLE_CATME: false });
+      renderAt("/instructor/courses/7?tab=catme");
+      await screen.findByRole("tab", { name: "Settings" });
+      await waitFor(() =>
+        expect(
+          queryClient.getQueryData(["/api/course/options/?courseId=7"]),
+        ).toEqual(expect.objectContaining({ ENABLE_CATME: false })),
+      );
+      expect(selectedTab()).toEqual(["Assignments"]);
+      expect(
+        screen.queryByRole("tab", { name: "CATME" }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByTestId("location-probe").textContent).toBe(
+        "/instructor/courses/7?tab=catme",
       );
     });
 

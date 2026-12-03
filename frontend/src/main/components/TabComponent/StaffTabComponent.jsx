@@ -24,6 +24,8 @@ export default function StaffTabComponent({
   testIdPrefix,
   currentUser,
   isInstructor = true,
+  instructorEmail,
+  courseLoaded = false,
 }) {
   const [postModal, showPostModal] = useState(false);
   const [csvModal, setCsvModal] = useState(false);
@@ -69,7 +71,18 @@ export default function StaffTabComponent({
 
   const staffPostMutation = useBackendMutation(
     objectToAxiosParamsPost,
-    { onSuccess: () => onSuccessStaff(showPostModal) },
+    {
+      onSuccess: () => onSuccessStaff(showPostModal),
+      onError: (error) => {
+        if (error.response.status === 409) {
+          toast.error(
+            "A staff member with that email already exists in this course.",
+          );
+        } else {
+          toast.error(`${error}`);
+        }
+      },
+    },
     [
       `/api/coursestaff/course?courseId=${courseId}`,
       courseEmailsQueryKey(courseId),
@@ -81,9 +94,16 @@ export default function StaffTabComponent({
     {
       onSuccess: () => onSuccessStaff(setCsvModal),
       onError: (error) => {
-        toast.error(
-          `Error uploading CSV: ${JSON.stringify(error.response.data, null, 2)}`,
-        );
+        if (error.response.status === 409) {
+          const { count, rejected } = error.response.data;
+          toast.error(
+            `Added ${count} staff member(s). These emails were not added because they are already staff in this course or appear more than once in the file: ${rejected.join(", ")}`,
+          );
+        } else {
+          toast.error(
+            `Error uploading CSV: ${JSON.stringify(error.response.data, null, 2)}`,
+          );
+        }
         setCsvModal(false);
       },
     },
@@ -105,12 +125,10 @@ export default function StaffTabComponent({
     window.open("/help/csv#staff-information", "_blank");
   };
 
-  // Render tooltip for disabled buttons
-  const renderComingSoonTooltip = (props) => (
-    <Tooltip id="coming-soon-tooltip" {...props}>
-      Coming Soon
-    </Tooltip>
-  );
+  // The download uses the same format as Upload Staff CSV
+  const downloadCsv = () => {
+    window.open(`/api/csv/staff?courseId=${courseId}`, "_blank");
+  };
 
   return (
     <div data-testid={`${testIdPrefix}-StaffTabComponent`}>
@@ -150,29 +168,14 @@ export default function StaffTabComponent({
               >
                 Upload Staff CSV
               </Button>
-              <OverlayTrigger
+              <CsvHelpIcon
+                tooltipId="csv-help-tooltip"
                 placement="right"
-                overlay={
-                  <Tooltip id="csv-help-tooltip">
-                    Staff CSV Upload Format Help
-                  </Tooltip>
-                }
+                onClick={openCsvHelp}
+                testId={`${testIdPrefix}-csv-info-icon`}
               >
-                <BsInfoCircle
-                  onClick={openCsvHelp}
-                  style={{
-                    position: "absolute",
-                    top: "50%",
-                    right: "0.75rem",
-                    transform: "translateY(-50%)",
-                    color: "#fff",
-                    cursor: "pointer",
-                    fontSize: "0.9rem",
-                    userSelect: "none",
-                  }}
-                  data-testid={`${testIdPrefix}-csv-info-icon`}
-                />
-              </OverlayTrigger>
+                Staff CSV Upload Format Help
+              </CsvHelpIcon>
             </div>
           </Col>
           <Col>
@@ -185,18 +188,24 @@ export default function StaffTabComponent({
             </Button>
           </Col>
           <Col>
-            <OverlayTrigger placement="top" overlay={renderComingSoonTooltip}>
-              <span className="d-inline-block w-100">
-                <Button
-                  className="w-100 button btn-secondary disabled"
-                  disabled
-                  style={{ pointerEvents: "none" }}
-                  aria-disabled="true"
-                >
-                  Download Staff CSV
-                </Button>
-              </span>
-            </OverlayTrigger>
+            <div className="d-flex align-items-center position-relative">
+              <Button
+                onClick={downloadCsv}
+                data-testid={`${testIdPrefix}-download-csv-button`}
+                className="w-100 pe-5"
+              >
+                Download Staff CSV
+              </Button>
+              {/* the button is at the right edge of the page, so the tooltip opens to the left */}
+              <CsvHelpIcon
+                tooltipId="csv-download-help-tooltip"
+                placement="left"
+                onClick={openCsvHelp}
+                testId={`${testIdPrefix}-download-csv-info-icon`}
+              >
+                Staff CSV Download Format Help (same format as upload)
+              </CsvHelpIcon>
+            </div>
           </Col>
         </Row>
       )}
@@ -238,6 +247,8 @@ export default function StaffTabComponent({
           courseId={courseId}
           testIdPrefix={`${testIdPrefix}-CourseStaffTable`}
           isInstructor={isInstructor}
+          instructorEmail={instructorEmail}
+          courseLoaded={courseLoaded}
         />
       </Row>
       <CourseEmailsCard
@@ -246,5 +257,34 @@ export default function StaffTabComponent({
         testIdPrefix={`${testIdPrefix}-StaffEmailsCard`}
       />
     </div>
+  );
+}
+
+/**
+ * An info icon placed over the right end of a CSV button; hovering shows the
+ * tooltip given as children on the given side of the icon, and clicking calls
+ * onClick (which opens the CSV help page).
+ */
+function CsvHelpIcon({ tooltipId, placement, onClick, testId, children }) {
+  return (
+    <OverlayTrigger
+      placement={placement}
+      overlay={<Tooltip id={tooltipId}>{children}</Tooltip>}
+    >
+      <BsInfoCircle
+        onClick={onClick}
+        style={{
+          position: "absolute",
+          top: "50%",
+          right: "0.75rem",
+          transform: "translateY(-50%)",
+          color: "#fff",
+          cursor: "pointer",
+          fontSize: "0.9rem",
+          userSelect: "none",
+        }}
+        data-testid={testId}
+      />
+    </OverlayTrigger>
   );
 }

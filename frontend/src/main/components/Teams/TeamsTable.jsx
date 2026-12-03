@@ -28,18 +28,35 @@ export default function TeamsTable({
   const canManage =
     canManageTeams ??
     (instructorView && hasRole(currentUser, "ROLE_INSTRUCTOR"));
-  const defaultOpenTeamKeys = teams.map((_team, index) => `${index}`);
+  // Each team's accordion item is keyed by its id, so the same teams stay open
+  // when the list of teams shown changes (e.g. when it is searched). Which
+  // teams are open is a single piece of state, so Expand All and Collapse All
+  // each cause a single re-render. Instructors start with every team closed;
+  // students, who usually have one or two teams, start with them all open.
+  const teamKey = (team) => `${team.id}`;
+  // Stryker disable next-line ArrayDeclaration : a key that matches no team opens no team, just like no key
+  const defaultOpenTeamKeys = instructorView ? [] : teams.map(teamKey);
   const openTeamKeys = selectedTeamKeys ?? defaultOpenTeamKeys;
 
   // highlightedTeamId (a string, as it comes from the URL) is a team to open,
   // scroll to, focus and highlight, e.g. after clicking it on the Team Project
   // Dashboard. The teams may still be loading, so this happens once it is
-  // among them; the accordion is then made anew so that it starts out with
-  // that team open.
+  // among them. It is opened, along with whichever teams are already open,
+  // each time a team is newly highlighted; after that it opens and closes
+  // like any other team.
   const highlightedIndex = teams.findIndex(
-    (team) => String(team.id) === highlightedTeamId,
+    (team) => teamKey(team) === highlightedTeamId,
   );
   const highlightFound = highlightedIndex >= 0;
+  const highlightToOpen = highlightFound ? highlightedTeamId : undefined;
+  const [openedHighlight, setOpenedHighlight] = useState();
+  if (highlightToOpen !== openedHighlight) {
+    setOpenedHighlight(highlightToOpen);
+    // Stryker disable next-line ConditionalExpression : a key that matches no team opens no team, just like no key
+    if (highlightFound) {
+      setSelectedTeamKeys([...openTeamKeys, highlightedTeamId]);
+    }
+  }
   const highlightedItem = useRef(null);
   useEffect(() => {
     if (highlightFound) {
@@ -150,13 +167,19 @@ export default function TeamsTable({
   const deleteTeamMutation = useBackendMutation(
     cellToAxiosParamDeleteTeam,
     { onSuccess: onDeleteTeam },
-    [`/api/teams/all?courseId=${courseId}`],
+    [
+      `/api/teams/all?courseId=${courseId}`,
+      `/api/rosterstudents/course/${courseId}`,
+    ],
   );
 
   const deleteMemberMutation = useBackendMutation(
     cellToAxiosParamDeleteMember,
     { onSuccess: onDeleteMember },
-    [`/api/teams/all?courseId=${courseId}`],
+    [
+      `/api/teams/all?courseId=${courseId}`,
+      `/api/rosterstudents/course/${courseId}`,
+    ],
   );
 
   const deleteGithubTeamMutation = useBackendMutation(
@@ -204,7 +227,10 @@ export default function TeamsTable({
         }
       },
     },
-    [`/api/teams/all?courseId=${courseId}`],
+    [
+      `/api/teams/all?courseId=${courseId}`,
+      `/api/rosterstudents/course/${courseId}`,
+    ],
   );
 
   const handlePostSubmit = (data) => {
@@ -311,18 +337,38 @@ export default function TeamsTable({
         </ModalHeader>
         <ModalBody>{errorPostMemberModal.message}</ModalBody>
       </Modal>
+      {instructorView && (
+        <div className="d-flex justify-content-end gap-2 mb-2">
+          <Button
+            variant="outline-secondary"
+            size="sm"
+            onClick={() => setSelectedTeamKeys(teams.map(teamKey))}
+            data-testid={`${testIdPrefix}-expand-all`}
+          >
+            Expand All
+          </Button>
+          <Button
+            variant="outline-secondary"
+            size="sm"
+            onClick={() => {
+              // Stryker disable next-line ArrayDeclaration : a key that matches no team opens no team, just like no key
+              setSelectedTeamKeys([]);
+            }}
+            data-testid={`${testIdPrefix}-collapse-all`}
+          >
+            Collapse All
+          </Button>
+        </div>
+      )}
       <Accordion
-        key={highlightFound ? highlightedTeamId : undefined}
-        // "-1", when there is no team to highlight, opens none
-        defaultActiveKey={String(highlightedIndex)}
-        alwaysOpen={!instructorView}
-        activeKey={instructorView ? undefined : openTeamKeys}
-        onSelect={instructorView ? undefined : setSelectedTeamKeys}
+        alwaysOpen
+        activeKey={openTeamKeys}
+        onSelect={setSelectedTeamKeys}
         data-testid={`${testIdPrefix}-accordion`}
       >
         {teams.map((team, index) => (
           <Accordion.Item
-            eventKey={index.toString()}
+            eventKey={teamKey(team)}
             key={team.id}
             ref={index === highlightedIndex ? highlightedItem : undefined}
             className={

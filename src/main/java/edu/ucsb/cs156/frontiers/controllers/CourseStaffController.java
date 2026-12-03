@@ -14,10 +14,12 @@ import java.security.NoSuchAlgorithmException;
 import java.security.spec.InvalidKeySpecException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 @Tag(name = "CourseStaff")
 @RequestMapping("/api/coursestaff")
@@ -57,11 +59,19 @@ public class CourseStaffController extends ApiController {
             .findById(courseId)
             .orElseThrow(() -> new EntityNotFoundException(Course.class, courseId));
 
+    String normalizedEmail = email.strip();
+
+    if (courseStaffRepository.existsByCourseAndEmailIgnoreCase(course, normalizedEmail)) {
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT,
+          "A staff member with email %s already exists in this course".formatted(normalizedEmail));
+    }
+
     CourseStaff courseStaff =
         CourseStaff.builder()
             .firstName(firstName)
             .lastName(lastName)
-            .email(email.strip())
+            .email(normalizedEmail)
             .course(course)
             .build();
 
@@ -168,7 +178,13 @@ public class CourseStaffController extends ApiController {
     return courseStaffRepository.save(staffMember);
   }
 
-  @Operation(summary = "Delete a staff member")
+  /**
+   * Deletes a staff member from a course. The course's instructor cannot be deleted: trying to do
+   * so returns 400 Bad Request.
+   */
+  @Operation(
+      summary = "Delete a staff member",
+      description = "The instructor of the course cannot be deleted as a staff member.")
   @PreAuthorize("@CourseSecurity.hasInstructorPermissions(#root, #courseId)")
   @DeleteMapping("/delete")
   @Transactional
@@ -186,6 +202,10 @@ public class CourseStaffController extends ApiController {
             .findById(id)
             .orElseThrow(() -> new EntityNotFoundException(CourseStaff.class, id));
     Course course = staffMember.getCourse();
+
+    if (CourseStaffService.isInstructorStaff(course, staffMember)) {
+      throw new IllegalArgumentException("you cannot delete the instructor as a staff member");
+    }
 
     boolean orgRemovalAttempted = false;
     boolean orgRemovalSuccessful = false;

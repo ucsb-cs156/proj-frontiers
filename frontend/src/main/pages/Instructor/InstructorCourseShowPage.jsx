@@ -25,6 +25,7 @@ import SlackTabComponent from "main/components/TabComponent/SlackTabComponent";
 import DokkuTabComponent from "main/components/TabComponent/DokkuTabComponent";
 import ApiKeysTabComponent from "main/components/TabComponent/ApiKeysTabComponent";
 import EduDoraTabComponent from "main/components/TabComponent/EduDoraTabComponent";
+import CATMETabComponent from "main/components/TabComponent/CATMETabComponent";
 import { slackInfoQueryKey } from "main/utils/slackUtils";
 import {
   COURSE_TABS,
@@ -61,7 +62,7 @@ export default function InstructorCourseShowPage({
   // Which tabs there are depends on the course options, which anyone who can
   // manage the course can read. Staff (the view with no Settings tab) only get
   // the New Assignments and Team Projects tabs so far, so for them every other
-  // option is treated as off.
+  // option is treated as off when deciding which tabs to show.
   const { data: allCourseOptions } = useCourseOptions(courseId);
   const courseOptions = showSettingsTab
     ? allCourseOptions
@@ -73,6 +74,11 @@ export default function InstructorCourseShowPage({
   // The Team Projects tab is only shown when the TRACK_TEAM_PROJECTS course
   // option is enabled.
   const showTeamProjectsTab = courseOptions.TRACK_TEAM_PROJECTS === true;
+
+  // When the TRANSLATE_SECTIONS course option is enabled, section values in the
+  // student lists are shown with their labels, for staff as well as for
+  // instructors.
+  const translateSections = allCourseOptions.TRANSLATE_SECTIONS === true;
 
   // The Sections tab is only shown when the TRANSLATE_SECTIONS course option
   // is enabled.
@@ -92,6 +98,10 @@ export default function InstructorCourseShowPage({
   // The EduDora tab is only shown when the ENABLE_EDUDORA course option is
   // enabled.
   const showEduDoraTab = courseOptions.ENABLE_EDUDORA === true;
+
+  // The CATME tab is only shown when the ENABLE_CATME course option is
+  // enabled.
+  const showCATMETab = courseOptions.ENABLE_CATME === true;
 
   // The Slack tab is only shown when the SLACK_INTEGRATION course option is
   // enabled and a Slack token has been saved. The query key is shared with the
@@ -121,6 +131,7 @@ export default function InstructorCourseShowPage({
       (tab !== "slack" || showSlackTab) &&
       (tab !== "api-keys" || showApiKeysTab) &&
       (tab !== "edudora" || showEduDoraTab) &&
+      (tab !== "catme" || showCATMETab) &&
       (tab !== "settings" || showSettingsTab),
   );
   const activeTab = chooseCourseTab({
@@ -254,7 +265,7 @@ export default function InstructorCourseShowPage({
             testIdPrefix={testId}
             currentUser={currentUser}
             canEditStudents={canEditStudents}
-            translateSections={showSectionsTab}
+            translateSections={translateSections}
             canvasEnabled={courseOptions.ENABLE_CANVAS === true}
           />
         </Tab>
@@ -264,6 +275,8 @@ export default function InstructorCourseShowPage({
             testIdPrefix={testId}
             currentUser={currentUser}
             isInstructor={staffTabIsInstructor}
+            instructorEmail={course?.instructorEmail}
+            courseLoaded={course != null}
           />
         </Tab>
         <Tab eventKey={"teams"} title={"Teams"} className="pt-2">
@@ -350,6 +363,11 @@ export default function InstructorCourseShowPage({
         {showEduDoraTab && (
           <Tab eventKey={"edudora"} title={"EduDora"} className="pt-2">
             <EduDoraTabComponent testIdPrefix={testId} />
+          </Tab>
+        )}
+        {showCATMETab && (
+          <Tab eventKey={"catme"} title={"CATME"} className="pt-2">
+            <CATMETabComponent courseId={courseId} testIdPrefix={testId} />
           </Tab>
         )}
         {showSettingsTab && (

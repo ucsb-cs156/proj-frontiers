@@ -32,6 +32,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.server.ResponseStatusException;
 
 @Slf4j
 @WebMvcTest(controllers = CourseStaffController.class)
@@ -127,6 +128,47 @@ public class CourseStaffControllerTests extends ControllerTestCase {
     String responseString = response.getResponse().getContentAsString();
     String expectedJson = mapper.writeValueAsString(cs2);
     assertEquals(expectedJson, responseString);
+  }
+
+  /**
+   * Test that posting a staff member whose email is already in the course, in any letter case,
+   * returns 409
+   */
+  @Test
+  @WithMockUser(roles = {"ADMIN"})
+  public void testPostCourseStaffDuplicateEmailReturnsConflict() throws Exception {
+    Course course1 =
+        Course.builder()
+            .id(1L)
+            .courseName("CS156")
+            .orgName("ucsb-cs156-s25")
+            .term("S25")
+            .school(School.UCSB)
+            .build();
+
+    when(courseRepository.findById(eq(1L))).thenReturn(Optional.of(course1));
+    when(courseStaffRepository.existsByCourseAndEmailIgnoreCase(
+            eq(course1), eq("CGaucho@Example.org")))
+        .thenReturn(true);
+
+    MvcResult response =
+        mockMvc
+            .perform(
+                post("/api/coursestaff/post")
+                    .with(csrf())
+                    .param("firstName", "Chris")
+                    .param("lastName", "Gaucho")
+                    .param("email", "  CGaucho@Example.org  ")
+                    .param("courseId", "1"))
+            .andExpect(status().isConflict())
+            .andReturn();
+
+    ResponseStatusException e = (ResponseStatusException) response.getResolvedException();
+    assertEquals(
+        "A staff member with email CGaucho@Example.org already exists in this course",
+        e.getReason());
+    verify(courseStaffRepository, never()).save(any());
+    verify(updateUserService, never()).attachUserToCourseStaff(any());
   }
 
   /** Test the POST endpoint email sanitization */
@@ -958,6 +1000,87 @@ public class CourseStaffControllerTests extends ControllerTestCase {
     assertEquals(
         "Successfully deleted staff member and removed them from the staff roster.",
         response.getResponse().getContentAsString());
+  }
+
+  @Test
+  @WithInstructorCoursePermissions
+  public void testDeleteCourseStaff_instructor_returnsBadRequest() throws Exception {
+    // a GitHub-linked course and removeFromOrg=true, so we can check the GitHub org
+    // removal is not attempted either
+    course1.setInstructorEmail("instructor@ucsb.edu");
+    course1.setOrgName("test-org");
+    course1.setInstallationId("12345");
+
+    CourseStaff instructorStaff =
+        CourseStaff.builder()
+            .id(1L)
+            .firstName("Chris")
+            .lastName("Gaucho")
+            .email("instructor@ucsb.edu")
+            .course(course1)
+            .orgStatus(OrgStatus.OWNER)
+            .githubId(12345)
+            .githubLogin("cgaucho")
+            .build();
+
+    List<CourseStaff> staffList = new ArrayList<>();
+    staffList.add(instructorStaff);
+    course1.setCourseStaff(staffList);
+
+    when(courseStaffRepository.findById(eq(1L))).thenReturn(Optional.of(instructorStaff));
+
+    MvcResult response =
+        mockMvc
+            .perform(
+                delete("/api/coursestaff/delete")
+                    .with(csrf())
+                    .param("id", "1")
+                    .param("courseId", "7")
+                    .param("removeFromOrg", "true"))
+            .andExpect(status().isBadRequest())
+            .andReturn();
+
+    Map<String, String> expectedMap =
+        Map.of(
+            "type", "IllegalArgumentException",
+            "message", "you cannot delete the instructor as a staff member");
+    assertEquals(
+        mapper.writeValueAsString(expectedMap), response.getResponse().getContentAsString());
+
+    verify(courseStaffRepository, never()).delete(any(CourseStaff.class));
+    verify(organizationMemberService, never()).removeOrganizationMember(any(CourseStaff.class));
+    assertEquals(List.of(instructorStaff), course1.getCourseStaff());
+    assertEquals(course1, instructorStaff.getCourse());
+  }
+
+  @Test
+  @WithInstructorCoursePermissions
+  public void testDeleteCourseStaff_courseHasDifferentInstructor_success() throws Exception {
+    course1.setInstructorEmail("instructor@ucsb.edu");
+
+    CourseStaff staffMember =
+        CourseStaff.builder()
+            .id(1L)
+            .firstName("Test")
+            .lastName("Staff")
+            .email("teststaff@ucsb.edu")
+            .course(course1)
+            .orgStatus(OrgStatus.PENDING)
+            .build();
+
+    List<CourseStaff> staffList = new ArrayList<>();
+    staffList.add(staffMember);
+    course1.setCourseStaff(staffList);
+
+    when(courseStaffRepository.findById(eq(1L))).thenReturn(Optional.of(staffMember));
+
+    mockMvc
+        .perform(
+            delete("/api/coursestaff/delete").with(csrf()).param("id", "1").param("courseId", "7"))
+        .andExpect(status().isOk());
+
+    verify(courseStaffRepository).delete(eq(staffMember));
+    assertEquals(List.of(), course1.getCourseStaff());
   }
 
   @Test
