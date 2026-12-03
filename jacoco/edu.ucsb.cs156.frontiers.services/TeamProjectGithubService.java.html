@@ -8,7 +8,11 @@ import edu.ucsb.cs156.frontiers.errors.NoLinkedOrganizationException;
 import java.security.NoSuchAlgorithmException;
 import java.security.spec.InvalidKeySpecException;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -20,23 +24,24 @@ import org.springframework.web.client.RestTemplate;
 
 /**
  * Asks GitHub whether a repository of a course's organization can be a team project of a team: the
- * repository must exist, and the team must have write permission, or higher, on it.
+ * repository must exist, and the team must have write permission, or higher, on it. Also lists the
+ * organization's repositories, for the repo cache.
  */
 @Service
 public class TeamProjectGithubService {
 
   /** How a team stands with respect to a repository of the organization. */
-<span class="fc" id="L29">  public enum TeamRepoAccess {</span>
+<span class="fc" id="L34">  public enum TeamRepoAccess {</span>
     /** There is no repository with that name in the organization. */
-<span class="fc" id="L31">    REPO_NOT_FOUND,</span>
+<span class="fc" id="L36">    REPO_NOT_FOUND,</span>
     /** The repository exists, but there is no team with that slug in the organization. */
-<span class="fc" id="L33">    TEAM_NOT_FOUND,</span>
+<span class="fc" id="L38">    TEAM_NOT_FOUND,</span>
     /** The team has no access to the repository. */
-<span class="fc" id="L35">    NO_ACCESS,</span>
+<span class="fc" id="L40">    NO_ACCESS,</span>
     /** The team can read the repository (read or triage), but not write to it. */
-<span class="fc" id="L37">    READ_ONLY,</span>
+<span class="fc" id="L42">    READ_ONLY,</span>
     /** The team has write, maintain or admin permission on the repository. */
-<span class="fc" id="L39">    WRITE</span>
+<span class="fc" id="L44">    WRITE</span>
   }
 
   /**
@@ -46,11 +51,22 @@ public class TeamProjectGithubService {
    * @param repoName the name of the repository as spelled on GitHub; when the repository was not
    *     found, the name that was asked about
    */
-<span class="fc" id="L49">  public record TeamRepoCheck(TeamRepoAccess access, String repoName) {}</span>
+<span class="fc" id="L54">  public record TeamRepoCheck(TeamRepoAccess access, String repoName) {}</span>
+
+  /**
+   * A repository of an organization.
+   *
+   * @param id the repository's id on GitHub, which stays the same when it is renamed
+   * @param name the repository's name, without the organization
+   */
+<span class="fc" id="L62">  public record OrgRepo(long id, String name) {}</span>
+
+  /** The address of the next page in GitHub's Link header. */
+<span class="fc" id="L65">  private static final Pattern NEXT_PAGE = Pattern.compile(&quot;&lt;([^&gt;]*)&gt;;\\s*rel=\&quot;next\&quot;&quot;);</span>
 
   // See GithubTeamService: a RestTemplate with no timeout can hang its thread forever.
-<span class="fc" id="L52">  private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);</span>
-<span class="fc" id="L53">  private static final Duration READ_TIMEOUT = Duration.ofSeconds(60);</span>
+<span class="fc" id="L68">  private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);</span>
+<span class="fc" id="L69">  private static final Duration READ_TIMEOUT = Duration.ofSeconds(60);</span>
 
   private static final String GITHUB_API = &quot;https://api.github.com&quot;;
 
@@ -62,11 +78,11 @@ public class TeamProjectGithubService {
   private final RestTemplate restTemplate;
 
   public TeamProjectGithubService(
-<span class="fc" id="L65">      JwtService jwtService, ObjectMapper objectMapper, RestTemplateBuilder builder) {</span>
-<span class="fc" id="L66">    this.jwtService = jwtService;</span>
-<span class="fc" id="L67">    this.objectMapper = objectMapper;</span>
-<span class="fc" id="L68">    this.restTemplate = builder.connectTimeout(CONNECT_TIMEOUT).readTimeout(READ_TIMEOUT).build();</span>
-<span class="fc" id="L69">  }</span>
+<span class="fc" id="L81">      JwtService jwtService, ObjectMapper objectMapper, RestTemplateBuilder builder) {</span>
+<span class="fc" id="L82">    this.jwtService = jwtService;</span>
+<span class="fc" id="L83">    this.objectMapper = objectMapper;</span>
+<span class="fc" id="L84">    this.restTemplate = builder.connectTimeout(CONNECT_TIMEOUT).readTimeout(READ_TIMEOUT).build();</span>
+<span class="fc" id="L85">  }</span>
 
   /**
    * Checks a team's access to a repository of the course's organization.
@@ -85,63 +101,111 @@ public class TeamProjectGithubService {
           NoSuchAlgorithmException,
           InvalidKeySpecException,
           NoLinkedOrganizationException {
-<span class="fc" id="L88">    String org = course.getOrgName();</span>
-<span class="fc" id="L89">    String token = jwtService.getInstallationToken(course);</span>
+<span class="fc" id="L104">    String org = course.getOrgName();</span>
+<span class="fc" id="L105">    String token = jwtService.getInstallationToken(course);</span>
 
-<span class="fc" id="L91">    Optional&lt;JsonNode&gt; repo =</span>
-<span class="fc" id="L92">        get(</span>
-<span class="fc" id="L93">            &quot;%s/repos/%s/%s&quot;.formatted(GITHUB_API, org, repoName),</span>
+<span class="fc" id="L107">    Optional&lt;JsonNode&gt; repo =</span>
+<span class="fc" id="L108">        get(</span>
+<span class="fc" id="L109">            &quot;%s/repos/%s/%s&quot;.formatted(GITHUB_API, org, repoName),</span>
             token,
             &quot;application/vnd.github+json&quot;);
-<span class="fc bfc" id="L96" title="All 2 branches covered.">    if (repo.isEmpty()) {</span>
-<span class="fc" id="L97">      return new TeamRepoCheck(TeamRepoAccess.REPO_NOT_FOUND, repoName);</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">    if (repo.isEmpty()) {</span>
+<span class="fc" id="L113">      return new TeamRepoCheck(TeamRepoAccess.REPO_NOT_FOUND, repoName);</span>
     }
-<span class="fc" id="L99">    String actualRepoName = repo.get().get(&quot;name&quot;).asText();</span>
+<span class="fc" id="L115">    String actualRepoName = repo.get().get(&quot;name&quot;).asText();</span>
 
-<span class="fc" id="L101">    Optional&lt;JsonNode&gt; team =</span>
-<span class="fc" id="L102">        get(</span>
-<span class="fc" id="L103">            &quot;%s/orgs/%s/teams/%s&quot;.formatted(GITHUB_API, org, teamSlug),</span>
+<span class="fc" id="L117">    Optional&lt;JsonNode&gt; team =</span>
+<span class="fc" id="L118">        get(</span>
+<span class="fc" id="L119">            &quot;%s/orgs/%s/teams/%s&quot;.formatted(GITHUB_API, org, teamSlug),</span>
             token,
             &quot;application/vnd.github+json&quot;);
-<span class="fc bfc" id="L106" title="All 2 branches covered.">    if (team.isEmpty()) {</span>
-<span class="fc" id="L107">      return new TeamRepoCheck(TeamRepoAccess.TEAM_NOT_FOUND, actualRepoName);</span>
+<span class="fc bfc" id="L122" title="All 2 branches covered.">    if (team.isEmpty()) {</span>
+<span class="fc" id="L123">      return new TeamRepoCheck(TeamRepoAccess.TEAM_NOT_FOUND, actualRepoName);</span>
     }
 
-<span class="fc" id="L110">    Optional&lt;JsonNode&gt; teamRepo =</span>
-<span class="fc" id="L111">        get(</span>
+<span class="fc" id="L126">    Optional&lt;JsonNode&gt; teamRepo =</span>
+<span class="fc" id="L127">        get(</span>
             &quot;%s/orgs/%s/teams/%s/repos/%s/%s&quot;
-<span class="fc" id="L113">                .formatted(GITHUB_API, org, teamSlug, org, actualRepoName),</span>
+<span class="fc" id="L129">                .formatted(GITHUB_API, org, teamSlug, org, actualRepoName),</span>
             token,
             REPOSITORY_MEDIA_TYPE);
-<span class="fc bfc" id="L116" title="All 2 branches covered.">    if (teamRepo.isEmpty()) {</span>
-<span class="fc" id="L117">      return new TeamRepoCheck(TeamRepoAccess.NO_ACCESS, actualRepoName);</span>
+<span class="fc bfc" id="L132" title="All 2 branches covered.">    if (teamRepo.isEmpty()) {</span>
+<span class="fc" id="L133">      return new TeamRepoCheck(TeamRepoAccess.NO_ACCESS, actualRepoName);</span>
     }
-<span class="fc" id="L119">    JsonNode permissions = teamRepo.get().path(&quot;permissions&quot;);</span>
-<span class="fc" id="L120">    boolean canWrite =</span>
-<span class="fc bfc" id="L121" title="All 2 branches covered.">        permissions.path(&quot;push&quot;).asBoolean()</span>
-<span class="fc bfc" id="L122" title="All 2 branches covered.">            || permissions.path(&quot;maintain&quot;).asBoolean()</span>
-<span class="fc bfc" id="L123" title="All 2 branches covered.">            || permissions.path(&quot;admin&quot;).asBoolean();</span>
-<span class="fc" id="L124">    return new TeamRepoCheck(</span>
-<span class="fc bfc" id="L125" title="All 2 branches covered.">        canWrite ? TeamRepoAccess.WRITE : TeamRepoAccess.READ_ONLY, actualRepoName);</span>
+<span class="fc" id="L135">    JsonNode permissions = teamRepo.get().path(&quot;permissions&quot;);</span>
+<span class="fc" id="L136">    boolean canWrite =</span>
+<span class="fc bfc" id="L137" title="All 2 branches covered.">        permissions.path(&quot;push&quot;).asBoolean()</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">            || permissions.path(&quot;maintain&quot;).asBoolean()</span>
+<span class="fc bfc" id="L139" title="All 2 branches covered.">            || permissions.path(&quot;admin&quot;).asBoolean();</span>
+<span class="fc" id="L140">    return new TeamRepoCheck(</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">        canWrite ? TeamRepoAccess.WRITE : TeamRepoAccess.READ_ONLY, actualRepoName);</span>
+  }
+
+  /**
+   * Lists every repository of the course's organization that the GitHub app can see, asking for
+   * GitHub's pages of 100 until there are no more.
+   *
+   * @param course the course, whose organization's repositories are listed
+   * @return the repositories, in GitHub's order
+   * @throws JsonProcessingException if GitHub's answer cannot be read
+   * @throws NoSuchAlgorithmException if the GitHub app's key cannot be used
+   * @throws InvalidKeySpecException if the GitHub app's key cannot be used
+   * @throws NoLinkedOrganizationException if the course has no GitHub organization
+   */
+  public List&lt;OrgRepo&gt; listOrgRepos(Course course)
+      throws JsonProcessingException,
+          NoSuchAlgorithmException,
+          InvalidKeySpecException,
+          NoLinkedOrganizationException {
+<span class="fc" id="L160">    String token = jwtService.getInstallationToken(course);</span>
+<span class="fc" id="L161">    List&lt;OrgRepo&gt; repos = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L162">    String endpoint =</span>
+<span class="fc" id="L163">        &quot;%s/orgs/%s/repos?type=all&amp;per_page=100&quot;.formatted(GITHUB_API, course.getOrgName());</span>
+<span class="fc bfc" id="L164" title="All 2 branches covered.">    while (endpoint != null) {</span>
+<span class="fc" id="L165">      ResponseEntity&lt;String&gt; response = exchange(endpoint, token, &quot;application/vnd.github+json&quot;);</span>
+<span class="fc bfc" id="L166" title="All 2 branches covered.">      for (JsonNode repo : objectMapper.readTree(response.getBody())) {</span>
+<span class="fc" id="L167">        repos.add(new OrgRepo(repo.get(&quot;id&quot;).asLong(), repo.get(&quot;name&quot;).asText()));</span>
+<span class="fc" id="L168">      }</span>
+<span class="fc" id="L169">      endpoint = nextPage(response.getHeaders().getFirst(HttpHeaders.LINK));</span>
+<span class="fc" id="L170">    }</span>
+<span class="fc" id="L171">    return repos;</span>
+  }
+
+  /**
+   * The address of the next page of a list, from GitHub's Link header.
+   *
+   * @param link the Link header, e.g. {@code &lt;https://...&amp;page=2&gt;; rel=&quot;next&quot;, &lt;...&gt;; rel=&quot;last&quot;}
+   * @return the address with {@code rel=&quot;next&quot;}, or null if there is none or no header
+   */
+  static String nextPage(String link) {
+<span class="fc bfc" id="L181" title="All 2 branches covered.">    if (link == null) {</span>
+<span class="fc" id="L182">      return null;</span>
+    }
+<span class="fc" id="L184">    Matcher matcher = NEXT_PAGE.matcher(link);</span>
+<span class="fc bfc" id="L185" title="All 2 branches covered.">    return matcher.find() ? matcher.group(1) : null;</span>
+  }
+
+  /** A GET request to GitHub. */
+  private ResponseEntity&lt;String&gt; exchange(String endpoint, String token, String accept) {
+<span class="fc" id="L190">    HttpHeaders headers = new HttpHeaders();</span>
+<span class="fc" id="L191">    headers.add(&quot;Authorization&quot;, &quot;Bearer &quot; + token);</span>
+<span class="fc" id="L192">    headers.add(&quot;Accept&quot;, accept);</span>
+<span class="fc" id="L193">    headers.add(&quot;X-GitHub-Api-Version&quot;, &quot;2022-11-28&quot;);</span>
+<span class="fc" id="L194">    HttpEntity&lt;String&gt; entity = new HttpEntity&lt;&gt;(headers);</span>
+<span class="fc" id="L195">    return restTemplate.exchange(endpoint, HttpMethod.GET, entity, String.class);</span>
   }
 
   /** A GET request to GitHub: the JSON of the answer, or empty for a 404. */
   private Optional&lt;JsonNode&gt; get(String endpoint, String token, String accept)
       throws JsonProcessingException {
-<span class="fc" id="L131">    HttpHeaders headers = new HttpHeaders();</span>
-<span class="fc" id="L132">    headers.add(&quot;Authorization&quot;, &quot;Bearer &quot; + token);</span>
-<span class="fc" id="L133">    headers.add(&quot;Accept&quot;, accept);</span>
-<span class="fc" id="L134">    headers.add(&quot;X-GitHub-Api-Version&quot;, &quot;2022-11-28&quot;);</span>
-<span class="fc" id="L135">    HttpEntity&lt;String&gt; entity = new HttpEntity&lt;&gt;(headers);</span>
     try {
-<span class="fc" id="L137">      ResponseEntity&lt;String&gt; response =</span>
-<span class="fc" id="L138">          restTemplate.exchange(endpoint, HttpMethod.GET, entity, String.class);</span>
-<span class="fc" id="L139">      return Optional.of(objectMapper.readTree(response.getBody()));</span>
-<span class="fc" id="L140">    } catch (HttpClientErrorException e) {</span>
-<span class="fc bfc" id="L141" title="All 2 branches covered.">      if (e.getStatusCode().value() == 404) {</span>
-<span class="fc" id="L142">        return Optional.empty();</span>
+<span class="fc" id="L202">      ResponseEntity&lt;String&gt; response = exchange(endpoint, token, accept);</span>
+<span class="fc" id="L203">      return Optional.of(objectMapper.readTree(response.getBody()));</span>
+<span class="fc" id="L204">    } catch (HttpClientErrorException e) {</span>
+<span class="fc bfc" id="L205" title="All 2 branches covered.">      if (e.getStatusCode().value() == 404) {</span>
+<span class="fc" id="L206">        return Optional.empty();</span>
       }
-<span class="fc" id="L144">      throw e;</span>
+<span class="fc" id="L208">      throw e;</span>
     }
   }
 }
