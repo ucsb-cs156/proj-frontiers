@@ -206,6 +206,8 @@ describe("StaffCourseShowPage tests", () => {
       SLACK_INTEGRATION: true,
       NEW_ASSIGNMENT_FEATURES: true,
       ENABLE_CATME: true,
+      TRACK_TEAM_PROJECTS: true,
+      ENABLE_EDUDORA: true,
     };
 
     const setupCourse = (options = allOptions) => {
@@ -282,7 +284,7 @@ describe("StaffCourseShowPage tests", () => {
       ).toHaveLength(0);
     });
 
-    test("staff get no other tab that depends on an option, and no Settings tab, whatever the options are", async () => {
+    test("staff get no other tab that depends on an option except Team Projects, and no Settings tab, whatever the options are", async () => {
       setupCourse();
 
       renderPage();
@@ -293,6 +295,7 @@ describe("StaffCourseShowPage tests", () => {
         "Students",
         "Staff",
         "Teams",
+        "Team Projects",
         "Assignments",
         "New Assignments",
         "Emails",
@@ -340,6 +343,38 @@ describe("StaffCourseShowPage tests", () => {
       ).not.toBeInTheDocument();
       expect(
         screen.queryByRole("tab", { name: "Sections" }),
+      ).not.toBeInTheDocument();
+    });
+
+    test("staff get the Team Projects tab when the option is on", async () => {
+      setupCourse();
+      axiosMock.onGet("/api/teamprojects").reply(200, []);
+
+      renderPage();
+
+      const tab = await screen.findByRole("tab", { name: "Team Projects" });
+      expect(tab).toHaveAttribute("data-rr-ui-event-key", "team-projects");
+      fireEvent.click(tab);
+      expect(
+        await screen.findByTestId(
+          "StaffCourseShowPage-team-projects-tab-component",
+        ),
+      ).toContainElement(
+        screen.getByTestId("StaffCourseShowPage-set-up-team-projects-card"),
+      );
+      expect(
+        screen.getByRole("button", { name: "Set up Team Projects" }),
+      ).toBeInTheDocument();
+    });
+
+    test("there is no Team Projects tab when the option is off", async () => {
+      setupCourse({ ...allOptions, TRACK_TEAM_PROJECTS: false });
+
+      renderPage();
+
+      await screen.findByRole("tab", { name: "New Assignments" });
+      expect(
+        screen.queryByRole("tab", { name: "Team Projects" }),
       ).not.toBeInTheDocument();
     });
 

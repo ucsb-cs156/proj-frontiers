@@ -21,6 +21,13 @@ public class TestCourseSecurity {
   }
 
   @PreAuthorize(
+      "((hasRole('ROLE_INSTRUCTOR') || hasRole('ROLE_USER')) && (hasAuthority('COURSE_PERMISSIONS') || hasAuthority('COURSE_MEMBER_PERMISSIONS')))|| hasRole('ROLE_ADMIN')")
+  public Boolean hasCourseMemberPermissions(
+      MethodSecurityExpressionOperations operations, Long courseId) {
+    return true;
+  }
+
+  @PreAuthorize(
       "((hasRole('ROLE_INSTRUCTOR') || hasRole('ROLE_USER')) && hasAuthority('COURSE_PERMISSIONS'))|| hasRole('ROLE_ADMIN')")
   public Boolean hasRosterStudentManagementPermissions(
       MethodSecurityExpressionOperations operations, Long rosterStudentId) {

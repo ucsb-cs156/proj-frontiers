@@ -59,3 +59,21 @@ WithStaffTeam.parameters = {
     }),
   ],
 };
+
+// As after clicking the team on the Team Project Dashboard: the team is open,
+// highlighted, and scrolled to.
+export const WithHighlightedTeam = Template.bind({});
+WithHighlightedTeam.args = {
+  teams: teamsFixtures.teams,
+  currentUser: currentUserFixtures.adminUser,
+  courseId: 12,
+  highlightedTeamId: "4",
+};
+
+WithHighlightedTeam.parameters = {
+  msw: [
+    http.get("/api/rosterstudents/course/12", () => {
+      return HttpResponse.json([], { status: 200 });
+    }),
+  ],
+};
