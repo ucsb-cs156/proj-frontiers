@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>InstructorStaffService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">frontiers</a> &gt; <a href="index.source.html" class="el_package">edu.ucsb.cs156.frontiers.services</a> &gt; <span class="el_source">InstructorStaffService.java</span></div><h1>InstructorStaffService.java</h1><pre class="source lang-java linenums">package edu.ucsb.cs156.frontiers.services;
+
+import edu.ucsb.cs156.frontiers.entities.Course;
+import edu.ucsb.cs156.frontiers.entities.CourseStaff;
+import edu.ucsb.cs156.frontiers.entities.User;
+import edu.ucsb.cs156.frontiers.enums.OrgStatus;
+import edu.ucsb.cs156.frontiers.repositories.CourseRepository;
+import edu.ucsb.cs156.frontiers.repositories.CourseStaffRepository;
+import edu.ucsb.cs156.frontiers.repositories.UserRepository;
+import java.util.Optional;
+import org.springframework.stereotype.Service;
+
+/** Keeps the instructor of each course listed as one of that course's staff members. */
+@Service
+public class InstructorStaffService {
+
+  private final CourseRepository courseRepository;
+  private final CourseStaffRepository courseStaffRepository;
+  private final UserRepository userRepository;
+
+  public InstructorStaffService(
+      CourseRepository courseRepository,
+      CourseStaffRepository courseStaffRepository,
+<span class="fc" id="L24">      UserRepository userRepository) {</span>
+<span class="fc" id="L25">    this.courseRepository = courseRepository;</span>
+<span class="fc" id="L26">    this.courseStaffRepository = courseStaffRepository;</span>
+<span class="fc" id="L27">    this.userRepository = userRepository;</span>
+<span class="fc" id="L28">  }</span>
+
+  /** Adds the course's instructor as a staff member, unless they already are one. */
+  public void ensureInstructorIsStaff(Course course) {
+<span class="fc" id="L32">    String email = course.getInstructorEmail();</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">    if (email == null) {</span>
+<span class="fc" id="L34">      return;</span>
+    }
+<span class="fc bfc" id="L36" title="All 2 branches covered.">    if (courseStaffRepository.existsByEmailAndCourse(email, course)) {</span>
+<span class="fc" id="L37">      return;</span>
+    }
+<span class="fc" id="L39">    Optional&lt;User&gt; user = userRepository.findByEmail(email);</span>
+    CourseStaff staff =
+<span class="fc" id="L41">        CourseStaff.builder()</span>
+<span class="fc" id="L42">            .email(email)</span>
+<span class="fc" id="L43">            .firstName(user.map(User::getGivenName).orElse(&quot;&quot;))</span>
+<span class="fc" id="L44">            .lastName(user.map(User::getFamilyName).orElse(&quot;&quot;))</span>
+<span class="fc" id="L45">            .user(user.orElse(null))</span>
+<span class="fc" id="L46">            .course(course)</span>
+<span class="fc" id="L47">            .orgStatus(</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">                course.getInstallationId() != null ? OrgStatus.JOINCOURSE : OrgStatus.PENDING)</span>
+<span class="fc" id="L49">            .build();</span>
+<span class="fc" id="L50">    courseStaffRepository.save(staff);</span>
+<span class="fc" id="L51">  }</span>
+
+  /** Checks every course and fixes any where the instructor is not a staff member. */
+  public void ensureAllInstructorsAreStaff() {
+<span class="fc bfc" id="L55" title="All 2 branches covered.">    for (Course course : courseRepository.findAll()) {</span>
+<span class="fc" id="L56">      ensureInstructorIsStaff(course);</span>
+<span class="fc" id="L57">    }</span>
+<span class="fc" id="L58">  }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>
