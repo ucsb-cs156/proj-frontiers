@@ -169,6 +169,29 @@ describe("StaffTabComponent Tests", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  test("opening the dialog for the first time shows no error", async () => {
+    axiosMock
+      .onGet("/api/coursestaff/course?courseId=7")
+      .reply(200, courseStaffFixtures.oneStaff);
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <StaffTabComponent
+          courseId={7}
+          testIdPrefix={testId}
+          currentUser={currentUserFixtures.instructorUser}
+        />
+      </QueryClientProvider>,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add Staff Member" }),
+    );
+
+    expect(await screen.findByLabelText("First Name")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   test.each([
     ["server error", 500, { message: "Internal database details" }],
     ["missing conflict response", 409, undefined],
