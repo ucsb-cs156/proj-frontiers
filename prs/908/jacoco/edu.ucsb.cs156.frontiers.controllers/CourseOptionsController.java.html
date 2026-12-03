@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CourseOptionsController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">frontiers</a> &gt; <a href="index.source.html" class="el_package">edu.ucsb.cs156.frontiers.controllers</a> &gt; <span class="el_source">CourseOptionsController.java</span></div><h1>CourseOptionsController.java</h1><pre class="source lang-java linenums">package edu.ucsb.cs156.frontiers.controllers;
+
+import edu.ucsb.cs156.frontiers.entities.Course;
+import edu.ucsb.cs156.frontiers.entities.CourseOption;
+import edu.ucsb.cs156.frontiers.enums.CourseOptions;
+import edu.ucsb.cs156.frontiers.errors.EntityNotFoundException;
+import edu.ucsb.cs156.frontiers.repositories.CourseOptionRepository;
+import edu.ucsb.cs156.frontiers.repositories.CourseRepository;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@Tag(name = &quot;CourseOptions&quot;)
+@RequestMapping(&quot;/api/course/options&quot;)
+@RestController
+<span class="fc" id="L26">public class CourseOptionsController extends ApiController {</span>
+
+  @Autowired private CourseOptionRepository courseOptionRepository;
+
+  @Autowired private CourseRepository courseRepository;
+
+  /**
+   * The options are readable by anyone who can manage the course (its instructor, its staff and
+   * admins), because what the course pages show depends on them; they can only be changed by the
+   * instructor or an admin.
+   */
+  @Operation(summary = &quot;Get toggleable options for a course&quot;)
+  @PreAuthorize(&quot;@CourseSecurity.hasManagePermissions(#root, #courseId)&quot;)
+  @GetMapping(&quot;&quot;)
+  public Map&lt;String, Boolean&gt; getCourseOptions(
+      @Parameter(name = &quot;courseId&quot;) @RequestParam Long courseId,
+      @Parameter(name = &quot;option&quot;) @RequestParam(required = false) String option) {
+<span class="fc" id="L43">    ensureCourseExists(courseId);</span>
+
+<span class="fc bfc" id="L45" title="All 4 branches covered.">    if (option != null &amp;&amp; !option.isBlank()) {</span>
+<span class="fc" id="L46">      String normalizedOption = normalizeAndValidateOption(option);</span>
+<span class="fc" id="L47">      boolean enabled =</span>
+          courseOptionRepository
+<span class="fc" id="L49">              .findByCourseIdAndOption(courseId, normalizedOption)</span>
+<span class="fc" id="L50">              .map(CourseOption::getEnabled)</span>
+<span class="fc" id="L51">              .orElse(false);</span>
+<span class="fc" id="L52">      return Map.of(normalizedOption, enabled);</span>
+    }
+
+<span class="fc" id="L55">    LinkedHashMap&lt;String, Boolean&gt; options = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">    for (CourseOptions courseOption : CourseOptions.values()) {</span>
+<span class="fc" id="L57">      options.put(courseOption.name(), false);</span>
+    }
+<span class="fc bfc" id="L59" title="All 2 branches covered.">    for (CourseOption courseOption : courseOptionRepository.findByCourseId(courseId)) {</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">      if (options.containsKey(courseOption.getOption())) {</span>
+<span class="fc" id="L61">        options.put(courseOption.getOption(), courseOption.getEnabled());</span>
+      }
+<span class="fc" id="L63">    }</span>
+<span class="fc" id="L64">    return options;</span>
+  }
+
+  /**
+   * The options that the students of a course may read, because what their course page shows
+   * depends on them. The other options are only readable by those who can manage the course.
+   */
+<span class="fc" id="L71">  public static final List&lt;CourseOptions&gt; STUDENT_READABLE_OPTIONS =</span>
+<span class="fc" id="L72">      List.of(CourseOptions.TRACK_TEAM_PROJECTS);</span>
+
+  /**
+   * The options in {@link #STUDENT_READABLE_OPTIONS}, readable by any member of the course,
+   * including the students on its roster.
+   */
+  @Operation(summary = &quot;Get the toggleable options of a course that its students may read&quot;)
+  @PreAuthorize(&quot;@CourseSecurity.hasCourseMemberPermissions(#root, #courseId)&quot;)
+  @GetMapping(&quot;/student&quot;)
+  public Map&lt;String, Boolean&gt; getStudentCourseOptions(
+      @Parameter(name = &quot;courseId&quot;) @RequestParam Long courseId) {
+<span class="fc" id="L83">    ensureCourseExists(courseId);</span>
+
+<span class="fc" id="L85">    LinkedHashMap&lt;String, Boolean&gt; options = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">    for (CourseOptions courseOption : STUDENT_READABLE_OPTIONS) {</span>
+<span class="fc" id="L87">      boolean enabled =</span>
+          courseOptionRepository
+<span class="fc" id="L89">              .findByCourseIdAndOption(courseId, courseOption.name())</span>
+<span class="fc" id="L90">              .map(CourseOption::getEnabled)</span>
+<span class="fc" id="L91">              .orElse(false);</span>
+<span class="fc" id="L92">      options.put(courseOption.name(), enabled);</span>
+<span class="fc" id="L93">    }</span>
+<span class="fc" id="L94">    return options;</span>
+  }
+
+  @Operation(summary = &quot;Set toggleable option for a course&quot;)
+  @PreAuthorize(&quot;@CourseSecurity.hasInstructorPermissions(#root, #courseId)&quot;)
+  @PostMapping(&quot;&quot;)
+  public Map&lt;String, Boolean&gt; setCourseOption(
+      @Parameter(name = &quot;courseId&quot;) @RequestParam Long courseId,
+      @Parameter(name = &quot;option&quot;) @RequestParam String option,
+      @Parameter(name = &quot;enabled&quot;) @RequestParam Boolean enabled) {
+<span class="fc" id="L104">    ensureCourseExists(courseId);</span>
+
+<span class="fc" id="L106">    String normalizedOption = normalizeAndValidateOption(option);</span>
+<span class="fc" id="L107">    CourseOption courseOption =</span>
+        courseOptionRepository
+<span class="fc" id="L109">            .findByCourseIdAndOption(courseId, normalizedOption)</span>
+<span class="fc" id="L110">            .orElse(CourseOption.builder().courseId(courseId).option(normalizedOption).build());</span>
+<span class="fc" id="L111">    courseOption.setEnabled(enabled);</span>
+<span class="fc" id="L112">    courseOptionRepository.save(courseOption);</span>
+
+<span class="fc" id="L114">    return Map.of(normalizedOption, enabled);</span>
+  }
+
+  private void ensureCourseExists(Long courseId) {
+<span class="fc" id="L118">    courseRepository</span>
+<span class="fc" id="L119">        .findById(courseId)</span>
+<span class="fc" id="L120">        .orElseThrow(() -&gt; new EntityNotFoundException(Course.class, courseId));</span>
+<span class="fc" id="L121">  }</span>
+
+  private String normalizeAndValidateOption(String option) {
+<span class="fc" id="L124">    String normalizedOption = option.strip().toUpperCase();</span>
+    try {
+<span class="fc" id="L126">      CourseOptions.valueOf(normalizedOption);</span>
+<span class="fc" id="L127">      return normalizedOption;</span>
+<span class="fc" id="L128">    } catch (IllegalArgumentException e) {</span>
+<span class="fc" id="L129">      throw new IllegalArgumentException(&quot;Invalid course option: &quot; + option);</span>
+    }
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>
