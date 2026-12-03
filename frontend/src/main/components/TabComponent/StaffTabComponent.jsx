@@ -2,6 +2,7 @@ import { toast } from "react-toastify";
 import { useBackend, useBackendMutation } from "main/utils/useBackend";
 import React, { useState } from "react";
 import {
+  Alert,
   Button,
   Col,
   Form,
@@ -14,6 +15,7 @@ import {
 import { BsInfoCircle } from "react-icons/bs";
 import CourseStaffForm from "main/components/CourseStaff/CourseStaffForm";
 import CourseStaffCSVUploadForm from "main/components/CourseStaff/CourseStaffCSVUploadForm";
+import CourseStaffCSVUploadResult from "main/components/CourseStaff/CourseStaffCSVUploadResult";
 import CourseStaffTable from "main/components/CourseStaff/CourseStaffTable";
 import Modal from "react-bootstrap/Modal";
 import CourseEmailsCard from "main/components/Emails/CourseEmailsCard";
@@ -24,9 +26,13 @@ export default function StaffTabComponent({
   testIdPrefix,
   currentUser,
   isInstructor = true,
+  instructorEmail,
 }) {
   const [postModal, showPostModal] = useState(false);
+  const [postError, setPostError] = useState("");
   const [csvModal, setCsvModal] = useState(false);
+  const [csvResult, setCsvResult] = useState(null);
+  const [csvError, setCsvError] = useState(null);
   const { data: courseStaff } = useBackend(
     [`/api/coursestaff/course?courseId=${courseId}`],
     // Stryker disable next-line StringLiteral : GET and empty string are equivalent
@@ -69,7 +75,17 @@ export default function StaffTabComponent({
 
   const staffPostMutation = useBackendMutation(
     objectToAxiosParamsPost,
-    { onSuccess: () => onSuccessStaff(showPostModal) },
+    {
+      onSuccess: () => onSuccessStaff(showPostModal),
+      onError: (error) => {
+        const message = error.response?.data?.message;
+        setPostError(
+          error.response?.status === 409 && typeof message === "string"
+            ? message
+            : "Could not add staff member. Please try again.",
+        );
+      },
+    },
     [
       `/api/coursestaff/course?courseId=${courseId}`,
       courseEmailsQueryKey(courseId),
@@ -79,12 +95,16 @@ export default function StaffTabComponent({
   const staffCsvMutation = useBackendMutation(
     objectToAxiosParamsCSV,
     {
-      onSuccess: () => onSuccessStaff(setCsvModal),
-      onError: (error) => {
-        toast.error(
-          `Error uploading CSV: ${JSON.stringify(error.response.data, null, 2)}`,
-        );
+      onSuccess: (result) => {
+        setCsvResult(result);
+        setSearchTerm("");
         setCsvModal(false);
+      },
+      onError: (error) => {
+        setCsvError(
+          error.response?.data?.message ??
+            "Upload could not be completed. Check the staff roster before retrying; some rows may have been saved.",
+        );
       },
     },
     [
@@ -94,10 +114,20 @@ export default function StaffTabComponent({
   );
 
   const handlePostSubmit = (staff) => {
+    setPostError("");
     staffPostMutation.mutate(staff);
   };
 
+  // Reset the error when the dialog closes (rather than when it opens) so that
+  // the initial state value is what the user sees the first time it opens.
+  const closePostModal = () => {
+    setPostError("");
+    showPostModal(false);
+  };
+
   const handleCsvSubmit = (formData) => {
+    setCsvError(null);
+    setCsvResult(null);
     staffCsvMutation.mutate(formData);
   };
 
@@ -105,18 +135,15 @@ export default function StaffTabComponent({
     window.open("/help/csv#staff-information", "_blank");
   };
 
-  // Render tooltip for disabled buttons
-  const renderComingSoonTooltip = (props) => (
-    <Tooltip id="coming-soon-tooltip" {...props}>
-      Coming Soon
-    </Tooltip>
-  );
+  const downloadCsv = () => {
+    window.open(`/api/csv/coursestaff?courseId=${courseId}`, "_blank");
+  };
 
   return (
     <div data-testid={`${testIdPrefix}-StaffTabComponent`}>
       <Modal
         show={postModal}
-        onHide={() => showPostModal(false)}
+        onHide={closePostModal}
         centered={true}
         data-testid={`${testIdPrefix}-post-modal`}
       >
@@ -125,6 +152,8 @@ export default function StaffTabComponent({
           <CourseStaffForm
             submitAction={handlePostSubmit}
             cancelDisabled={true}
+            errorMessage={postError}
+            isSubmitting={staffPostMutation.isPending}
           />
         </ModalBody>
       </Modal>
@@ -136,7 +165,11 @@ export default function StaffTabComponent({
       >
         <ModalHeader closeButton>Upload Staff CSV</ModalHeader>
         <ModalBody>
-          <CourseStaffCSVUploadForm submitAction={handleCsvSubmit} />
+          {csvError && <Alert variant="danger">{csvError}</Alert>}
+          <CourseStaffCSVUploadForm
+            submitAction={handleCsvSubmit}
+            isPending={staffCsvMutation.isPending}
+          />
         </ModalBody>
       </Modal>
       {isInstructor && (
@@ -144,7 +177,10 @@ export default function StaffTabComponent({
           <Col>
             <div className="d-flex align-items-center position-relative">
               <Button
-                onClick={() => setCsvModal(true)}
+                onClick={() => {
+                  setCsvError(null);
+                  setCsvModal(true);
+                }}
                 data-testid={`${testIdPrefix}-csv-button`}
                 className="w-100 pe-5"
               >
@@ -185,21 +221,42 @@ export default function StaffTabComponent({
             </Button>
           </Col>
           <Col>
-            <OverlayTrigger placement="top" overlay={renderComingSoonTooltip}>
-              <span className="d-inline-block w-100">
-                <Button
-                  className="w-100 button btn-secondary disabled"
-                  disabled
-                  style={{ pointerEvents: "none" }}
-                  aria-disabled="true"
-                >
-                  Download Staff CSV
-                </Button>
-              </span>
-            </OverlayTrigger>
+            <div className="d-flex align-items-center position-relative">
+              <Button
+                onClick={downloadCsv}
+                data-testid={`${testIdPrefix}-download-csv-button`}
+                className="w-100 pe-5"
+              >
+                Download Staff CSV
+              </Button>
+              <OverlayTrigger
+                placement="right"
+                overlay={
+                  <Tooltip id="download-csv-help-tooltip">
+                    Staff CSV Download Format Help
+                  </Tooltip>
+                }
+              >
+                <BsInfoCircle
+                  onClick={openCsvHelp}
+                  style={{
+                    position: "absolute",
+                    top: "50%",
+                    right: "0.75rem",
+                    transform: "translateY(-50%)",
+                    color: "#fff",
+                    cursor: "pointer",
+                    fontSize: "0.9rem",
+                    userSelect: "none",
+                  }}
+                  data-testid={`${testIdPrefix}-download-csv-info-icon`}
+                />
+              </OverlayTrigger>
+            </div>
           </Col>
         </Row>
       )}
+      {csvResult && <CourseStaffCSVUploadResult result={csvResult} />}
       <Row className="mb-1">
         <Form>
           <Form.Group as={Row} controlId="searchFilter">
@@ -238,6 +295,7 @@ export default function StaffTabComponent({
           courseId={courseId}
           testIdPrefix={`${testIdPrefix}-CourseStaffTable`}
           isInstructor={isInstructor}
+          instructorEmail={instructorEmail}
         />
       </Row>
       <CourseEmailsCard

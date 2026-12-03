@@ -2,6 +2,7 @@ package edu.ucsb.cs156.frontiers.repositories;
 
 import edu.ucsb.cs156.frontiers.entities.Course;
 import edu.ucsb.cs156.frontiers.entities.CourseStaff;
+import edu.ucsb.cs156.frontiers.entities.User;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -14,6 +15,9 @@ public interface CourseStaffRepository extends JpaRepository<CourseStaff, Long> 
    * @return List of CourseStaff (empty if not found)
    */
   List<CourseStaff> findAllByEmail(String email);
+
+  /** Returns all CourseStaff rows attached to the given user. */
+  List<CourseStaff> findAllByUser(User user);
 
   /**
    * This method returns a list of CourseStaff entities associated with a given course ID.
@@ -31,6 +35,16 @@ public interface CourseStaffRepository extends JpaRepository<CourseStaff, Long> 
    * @return Optional of CourseStaff (empty if not found)
    */
   Optional<CourseStaff> findByEmailAndCourse(String email, Course course);
+
+  /**
+   * Returns whether any CourseStaff with the given email exists on the given course. Unlike
+   * findByEmailAndCourse, this is safe when duplicate rows exist.
+   *
+   * @param email email address of the course staff
+   * @param course the course associated with the course staff
+   * @return true if at least one matching row exists
+   */
+  boolean existsByEmailAndCourse(String email, Course course);
 
   Optional<CourseStaff> findByCourseAndGithubLogin(Course course, String githubLogin);
 }
