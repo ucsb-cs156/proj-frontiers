@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import axios from "axios";
@@ -400,5 +406,53 @@ describe("SetUpTeamProjectsCard tests", () => {
       ).not.toBeInTheDocument(),
     );
     expect(axiosMock.history.post.length).toBe(0);
+  });
+
+  test("Refresh Repo Cache launches the job, says that it started, and is disabled until it has", async () => {
+    let respond;
+    axiosMock
+      .onPost("/api/repocache/refresh")
+      .reply(() => new Promise((resolve) => (respond = resolve)));
+    renderCard();
+    openCard();
+
+    expect(screen.getByTestId(`${testId}-repo-cache-text`)).toHaveTextContent(
+      "Frontiers keeps a list of the organization's repositories, the repo cache, to look them up by name quickly. If a repository is not coming up, click Refresh Repo Cache to get the list from GitHub again.",
+    );
+    const button = screen.getByTestId(`${testId}-refresh-repo-cache-button`);
+    expect(button).toHaveTextContent(/^Refresh Repo Cache$/);
+    expect(button).toHaveAttribute("class", "w-100 btn btn-outline-primary");
+    expect(button).toBeEnabled();
+
+    fireEvent.click(button);
+
+    await waitFor(() => expect(button).toBeDisabled());
+    await waitFor(() => expect(respond).toBeDefined());
+    expect(axiosMock.history.post[0].params).toEqual({ courseId: 7 });
+    await act(async () => respond([200, { id: 17, status: "running" }]));
+
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith(
+        "Refreshing the repo cache (job 17). It may take a minute.",
+      ),
+    );
+    await waitFor(() => expect(button).toBeEnabled());
+  });
+
+  test("a repo cache refresh that the backend refuses says why", async () => {
+    axiosMock.onPost("/api/repocache/refresh").reply(400, {
+      type: "NoLinkedOrganizationException",
+      message: "No linked GitHub Organization to CMPSC 156.",
+    });
+    renderCard();
+    openCard();
+
+    fireEvent.click(screen.getByTestId(`${testId}-refresh-repo-cache-button`));
+
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith(
+        "No linked GitHub Organization to CMPSC 156.",
+      ),
+    );
   });
 });

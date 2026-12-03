@@ -1,15 +1,19 @@
 package edu.ucsb.cs156.frontiers.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import edu.ucsb.cs156.frontiers.entities.Course;
+import edu.ucsb.cs156.frontiers.services.TeamProjectGithubService.OrgRepo;
 import edu.ucsb.cs156.frontiers.services.TeamProjectGithubService.TeamRepoAccess;
 import edu.ucsb.cs156.frontiers.services.TeamProjectGithubService.TeamRepoCheck;
 import java.util.List;
@@ -51,7 +55,8 @@ public class TeamProjectGithubServiceTests {
     when(restTemplateBuilder.readTimeout(any())).thenReturn(restTemplateBuilder);
     when(restTemplateBuilder.build()).thenReturn(restTemplate);
     service = new TeamProjectGithubService(jwtService, new ObjectMapper(), restTemplateBuilder);
-    when(jwtService.getInstallationToken(course)).thenReturn("the-token");
+    // lenient: the tests of static helpers ask GitHub nothing
+    lenient().when(jwtService.getInstallationToken(course)).thenReturn("the-token");
   }
 
   private void reply(String url, String body) {
@@ -190,5 +195,74 @@ public class TeamProjectGithubServiceTests {
 
     HttpClientErrorException e = assertThrows(HttpClientErrorException.class, this::check);
     assertEquals(403, e.getStatusCode().value());
+  }
+
+  // ---- the organization's repositories ----
+
+  private static final String ORG_REPOS_URL =
+      "https://api.github.com/orgs/ucsb-cs156-s26/repos?type=all&per_page=100";
+  private static final String PAGE_2_URL =
+      "https://api.github.com/organizations/99/repos?type=all&per_page=100&page=2";
+
+  private void replyWithLink(String url, String body, String link) {
+    ResponseEntity.BodyBuilder response = ResponseEntity.ok();
+    if (link != null) {
+      response.header("Link", link);
+    }
+    when(restTemplate.exchange(
+            eq(url), eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class)))
+        .thenReturn(response.body(body));
+  }
+
+  @Test
+  public void the_organizations_repos_are_listed_page_by_page() throws Exception {
+    replyWithLink(
+        ORG_REPOS_URL,
+        "[{\"id\": 11, \"name\": \"proj-courses-s26-01\"}, {\"id\": 12, \"name\": \"jpa00\"}]",
+        "<%s>; rel=\"next\", <%s>; rel=\"last\"".formatted(PAGE_2_URL, PAGE_2_URL));
+    replyWithLink(
+        PAGE_2_URL,
+        "[{\"id\": 13, \"name\": \"Proj-Organic\"}]",
+        "<%s>; rel=\"prev\", <%s>; rel=\"first\"".formatted(ORG_REPOS_URL, ORG_REPOS_URL));
+
+    assertEquals(
+        List.of(
+            new OrgRepo(11, "proj-courses-s26-01"),
+            new OrgRepo(12, "jpa00"),
+            new OrgRepo(13, "Proj-Organic")),
+        service.listOrgRepos(course));
+
+    ArgumentCaptor<HttpEntity<String>> entities = ArgumentCaptor.forClass(HttpEntity.class);
+    ArgumentCaptor<String> urls = ArgumentCaptor.forClass(String.class);
+    verify(restTemplate, times(2))
+        .exchange(urls.capture(), eq(HttpMethod.GET), entities.capture(), eq(String.class));
+    assertEquals(List.of(ORG_REPOS_URL, PAGE_2_URL), urls.getAllValues());
+    for (HttpEntity<String> entity : entities.getAllValues()) {
+      assertEquals("Bearer the-token", entity.getHeaders().getFirst("Authorization"));
+      assertEquals("application/vnd.github+json", entity.getHeaders().getFirst("Accept"));
+      assertEquals("2022-11-28", entity.getHeaders().getFirst("X-GitHub-Api-Version"));
+    }
+  }
+
+  @Test
+  public void an_organization_with_one_page_of_repos_is_asked_once() throws Exception {
+    replyWithLink(ORG_REPOS_URL, "[{\"id\": 11, \"name\": \"proj-a\"}]", null);
+
+    assertEquals(List.of(new OrgRepo(11, "proj-a")), service.listOrgRepos(course));
+    verify(restTemplate, times(1))
+        .exchange(any(String.class), eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class));
+  }
+
+  @Test
+  public void the_next_page_is_found_in_githubs_link_header() {
+    assertNull(TeamProjectGithubService.nextPage(null));
+    assertNull(
+        TeamProjectGithubService.nextPage(
+            "<https://x/repos?page=1>; rel=\"prev\", <https://x/repos?page=1>; rel=\"first\""));
+    assertEquals(
+        "https://x/repos?page=3",
+        TeamProjectGithubService.nextPage(
+            "<https://x/repos?page=1>; rel=\"prev\", <https://x/repos?page=3>; rel=\"next\","
+                + " <https://x/repos?page=9>; rel=\"last\""));
   }
 }

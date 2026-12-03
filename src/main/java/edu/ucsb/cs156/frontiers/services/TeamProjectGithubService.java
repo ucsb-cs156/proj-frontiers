@@ -8,7 +8,11 @@ import edu.ucsb.cs156.frontiers.errors.NoLinkedOrganizationException;
 import java.security.NoSuchAlgorithmException;
 import java.security.spec.InvalidKeySpecException;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -20,7 +24,8 @@ import org.springframework.web.client.RestTemplate;
 
 /**
  * Asks GitHub whether a repository of a course's organization can be a team project of a team: the
- * repository must exist, and the team must have write permission, or higher, on it.
+ * repository must exist, and the team must have write permission, or higher, on it. Also lists the
+ * organization's repositories, for the repo cache.
  */
 @Service
 public class TeamProjectGithubService {
@@ -47,6 +52,17 @@ public class TeamProjectGithubService {
    *     found, the name that was asked about
    */
   public record TeamRepoCheck(TeamRepoAccess access, String repoName) {}
+
+  /**
+   * A repository of an organization.
+   *
+   * @param id the repository's id on GitHub, which stays the same when it is renamed
+   * @param name the repository's name, without the organization
+   */
+  public record OrgRepo(long id, String name) {}
+
+  /** The address of the next page in GitHub's Link header. */
+  private static final Pattern NEXT_PAGE = Pattern.compile("<([^>]*)>;\\s*rel=\"next\"");
 
   // See GithubTeamService: a RestTemplate with no timeout can hang its thread forever.
   private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
@@ -125,17 +141,65 @@ public class TeamProjectGithubService {
         canWrite ? TeamRepoAccess.WRITE : TeamRepoAccess.READ_ONLY, actualRepoName);
   }
 
-  /** A GET request to GitHub: the JSON of the answer, or empty for a 404. */
-  private Optional<JsonNode> get(String endpoint, String token, String accept)
-      throws JsonProcessingException {
+  /**
+   * Lists every repository of the course's organization that the GitHub app can see, asking for
+   * GitHub's pages of 100 until there are no more.
+   *
+   * @param course the course, whose organization's repositories are listed
+   * @return the repositories, in GitHub's order
+   * @throws JsonProcessingException if GitHub's answer cannot be read
+   * @throws NoSuchAlgorithmException if the GitHub app's key cannot be used
+   * @throws InvalidKeySpecException if the GitHub app's key cannot be used
+   * @throws NoLinkedOrganizationException if the course has no GitHub organization
+   */
+  public List<OrgRepo> listOrgRepos(Course course)
+      throws JsonProcessingException,
+          NoSuchAlgorithmException,
+          InvalidKeySpecException,
+          NoLinkedOrganizationException {
+    String token = jwtService.getInstallationToken(course);
+    List<OrgRepo> repos = new ArrayList<>();
+    String endpoint =
+        "%s/orgs/%s/repos?type=all&per_page=100".formatted(GITHUB_API, course.getOrgName());
+    while (endpoint != null) {
+      ResponseEntity<String> response = exchange(endpoint, token, "application/vnd.github+json");
+      for (JsonNode repo : objectMapper.readTree(response.getBody())) {
+        repos.add(new OrgRepo(repo.get("id").asLong(), repo.get("name").asText()));
+      }
+      endpoint = nextPage(response.getHeaders().getFirst(HttpHeaders.LINK));
+    }
+    return repos;
+  }
+
+  /**
+   * The address of the next page of a list, from GitHub's Link header.
+   *
+   * @param link the Link header, e.g. {@code <https://...&page=2>; rel="next", <...>; rel="last"}
+   * @return the address with {@code rel="next"}, or null if there is none or no header
+   */
+  static String nextPage(String link) {
+    if (link == null) {
+      return null;
+    }
+    Matcher matcher = NEXT_PAGE.matcher(link);
+    return matcher.find() ? matcher.group(1) : null;
+  }
+
+  /** A GET request to GitHub. */
+  private ResponseEntity<String> exchange(String endpoint, String token, String accept) {
     HttpHeaders headers = new HttpHeaders();
     headers.add("Authorization", "Bearer " + token);
     headers.add("Accept", accept);
     headers.add("X-GitHub-Api-Version", "2022-11-28");
     HttpEntity<String> entity = new HttpEntity<>(headers);
+    return restTemplate.exchange(endpoint, HttpMethod.GET, entity, String.class);
+  }
+
+  /** A GET request to GitHub: the JSON of the answer, or empty for a 404. */
+  private Optional<JsonNode> get(String endpoint, String token, String accept)
+      throws JsonProcessingException {
     try {
-      ResponseEntity<String> response =
-          restTemplate.exchange(endpoint, HttpMethod.GET, entity, String.class);
+      ResponseEntity<String> response = exchange(endpoint, token, accept);
       return Optional.of(objectMapper.readTree(response.getBody()));
     } catch (HttpClientErrorException e) {
       if (e.getStatusCode().value() == 404) {
