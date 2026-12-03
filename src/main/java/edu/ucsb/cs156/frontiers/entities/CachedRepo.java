@@ -20,7 +20,8 @@ import org.hibernate.annotations.OnDeleteAction;
 /**
  * A repository of a course's GitHub organization, as last seen on GitHub: a cache, so that
  * repositories can be looked up by name quickly, e.g. to suggest names while a team project is
- * created. It is refreshed by {@code RefreshRepoCacheJob}.
+ * created. It is refreshed by {@code RefreshRepoCacheJob}, and kept up to date between refreshes by
+ * GitHub's {@code repository} webhooks ({@code WebhookController}).
  *
  * <p>A repository is identified by its GitHub id, which stays the same when it is renamed. The row
  * belongs to its course: the foreign key is {@code ON DELETE CASCADE}.

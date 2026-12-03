@@ -7,6 +7,7 @@ import edu.ucsb.cs156.frontiers.entities.CachedRepo;
 import edu.ucsb.cs156.frontiers.entities.Course;
 import edu.ucsb.cs156.jobs.entities.Job;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -81,6 +82,25 @@ public class CachedRepoRepositoryTests {
     assertEquals(
         List.of("proj-courses-s26-01"),
         names(cachedRepoRepository.findByCourseId(otherCourse.getId())));
+  }
+
+  @Test
+  public void a_repo_is_found_by_course_and_github_id() {
+    assertEquals(
+        "Proj-Courses-s26-01",
+        cachedRepoRepository
+            .findByCourseIdAndGithubRepoId(course.getId(), 1L)
+            .orElseThrow()
+            .getRepoName());
+    assertEquals(
+        "proj-courses-s26-01",
+        cachedRepoRepository
+            .findByCourseIdAndGithubRepoId(otherCourse.getId(), 1L)
+            .orElseThrow()
+            .getRepoName());
+    assertEquals(
+        Optional.empty(),
+        cachedRepoRepository.findByCourseIdAndGithubRepoId(otherCourse.getId(), 2L));
   }
 
   @Test
