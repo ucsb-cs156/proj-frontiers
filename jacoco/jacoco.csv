@@ -71,7 +71,7 @@ frontiers,edu.ucsb.cs156.frontiers.controllers,GithubController,0,61,0,2,0,18,0,
 frontiers,edu.ucsb.cs156.frontiers.controllers,ApiController,0,98,0,0,0,26,0,13,0,13
 frontiers,edu.ucsb.cs156.frontiers.controllers,TeamsController.TeamCreationResponse,0,15,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.controllers,AdminsController.AdminDTO,0,18,0,0,0,3,0,2,0,2
-frontiers,edu.ucsb.cs156.frontiers.controllers,TeamProjectsController.MemberRow,0,73,0,4,0,10,0,5,0,3
+frontiers,edu.ucsb.cs156.frontiers.controllers,TeamProjectsController.MemberRow,0,79,0,4,0,10,0,5,0,3
 frontiers,edu.ucsb.cs156.frontiers.controllers,TestErrorController,0,8,0,0,0,2,0,2,0,2
 frontiers,edu.ucsb.cs156.frontiers.controllers,RosterStudentsCSVController.RosterSourceType,0,33,0,0,0,6,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.controllers,RosterStudentsController.OrgRemovalResult,0,12,0,0,0,1,0,1,0,1
@@ -107,7 +107,7 @@ frontiers,edu.ucsb.cs156.frontiers.controllers,DokkuTeamAppsController.TeamAppRo
 frontiers,edu.ucsb.cs156.frontiers.controllers,SlackController.SlackMissingMemberView,0,18,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.controllers,TeamsController.TeamSourceType,0,15,0,0,0,3,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.controllers,AdminsController,0,86,0,2,0,19,0,8,0,7
-frontiers,edu.ucsb.cs156.frontiers.controllers,TeamProjectsController,0,1035,0,55,0,204,0,70,0,41
+frontiers,edu.ucsb.cs156.frontiers.controllers,TeamProjectsController,0,1052,0,55,0,211,0,70,0,41
 frontiers,edu.ucsb.cs156.frontiers.controllers,JobsController,0,254,0,4,0,69,0,18,0,16
 frontiers,edu.ucsb.cs156.frontiers.controllers,CoursesController.StaffCoursesDTO,0,27,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.controllers,DokkuAccountTranslationsController,0,161,0,4,0,37,0,13,0,11
