@@ -27,10 +27,11 @@ frontiers,edu.ucsb.cs156.frontiers.services,GithubTeamService.new TypeReference(
 frontiers,edu.ucsb.cs156.frontiers.services,GithubTeamService.new TypeReference() {...},0,8,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.services,JobUserProviderImpl,0,26,0,4,0,5,0,5,0,3
 frontiers,edu.ucsb.cs156.frontiers.services,ApiKeyService,0,297,0,18,0,68,0,20,0,11
-frontiers,edu.ucsb.cs156.frontiers.services,TeamProjectStatsService,0,334,0,20,0,77,0,19,0,8
+frontiers,edu.ucsb.cs156.frontiers.services,TeamProjectStatsService,0,336,0,20,0,79,0,19,0,8
 frontiers,edu.ucsb.cs156.frontiers.services,ApiKeyService.ExpirationChoice,0,15,0,0,0,3,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.services,RosterStudentDTOService,0,24,0,0,0,6,0,3,0,3
 frontiers,edu.ucsb.cs156.frontiers.services,GithubTeamService,0,961,0,46,0,202,0,41,0,18
+frontiers,edu.ucsb.cs156.frontiers.services,TeamProjectStatsService.MemberStats,0,15,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.services,OrganizationMemberService.new TypeReference() {...},0,8,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.services,OrganizationMemberService.new TypeReference() {...},0,8,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.services,SectionTranslationService,0,60,0,6,0,13,0,7,0,4
@@ -41,7 +42,7 @@ frontiers,edu.ucsb.cs156.frontiers.services,SlackService,0,629,0,38,0,148,0,40,0
 frontiers,edu.ucsb.cs156.frontiers.services,RepositoryService,0,824,0,42,0,184,0,35,0,14
 frontiers,edu.ucsb.cs156.frontiers.services,ApiKeyService.IssuedCourseApiKey,0,18,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.services,OrganizationMemberService,0,475,0,20,0,107,0,23,0,13
-frontiers,edu.ucsb.cs156.frontiers.services,TeamProjectStatsService.RepoStats,0,31,0,0,0,2,0,2,0,2
+frontiers,edu.ucsb.cs156.frontiers.services,TeamProjectStatsService.RepoStats,0,35,0,0,0,2,0,2,0,2
 frontiers,edu.ucsb.cs156.frontiers.services,CanvasApiTokenSecurityService,0,205,0,24,0,46,0,17,0,5
 frontiers,edu.ucsb.cs156.frontiers.services,RepositoryService.GithubRepository,0,9,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.services,TeamProjectGithubService,0,222,0,16,0,44,0,12,0,4
@@ -53,10 +54,11 @@ frontiers,edu.ucsb.cs156.frontiers.services,TeamCsvService,0,591,0,64,0,114,0,45
 frontiers,edu.ucsb.cs156.frontiers.services,TeamProjectGithubService.TeamRepoCheck,0,9,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.services,UpdateUserService,0,139,0,12,0,36,0,13,0,7
 frontiers,edu.ucsb.cs156.frontiers.services,SystemInfoServiceImpl,0,58,0,6,0,16,0,7,0,4
+frontiers,edu.ucsb.cs156.frontiers.services,TeamProjectStatsService.MemberTally,0,27,0,0,0,6,0,2,0,2
 frontiers,edu.ucsb.cs156.frontiers.services,UserDataDTOService,0,81,0,2,0,16,0,5,0,4
 frontiers,edu.ucsb.cs156.frontiers.services,JwtService,0,162,0,4,0,40,0,7,0,5
 frontiers,edu.ucsb.cs156.frontiers.services,TeamProjectStatsService.RepoRequest,0,9,0,0,0,1,0,1,0,1
-frontiers,edu.ucsb.cs156.frontiers.services,TeamProjectStatsService.Tally,0,106,0,12,0,21,0,9,0,3
+frontiers,edu.ucsb.cs156.frontiers.services,TeamProjectStatsService.Tally,0,211,0,22,0,37,0,17,0,6
 frontiers,edu.ucsb.cs156.frontiers.services,GithubTeamService.GithubTeamInfo,0,18,0,0,0,3,0,2,0,2
 frontiers,edu.ucsb.cs156.frontiers.services,CurrentUserService,0,10,0,2,0,2,0,3,0,2
 frontiers,edu.ucsb.cs156.frontiers.services,TeamProjectStatsService.CiStatus,0,27,0,0,0,5,0,1,0,1
@@ -69,6 +71,7 @@ frontiers,edu.ucsb.cs156.frontiers.controllers,GithubController,0,61,0,2,0,18,0,
 frontiers,edu.ucsb.cs156.frontiers.controllers,ApiController,0,98,0,0,0,26,0,13,0,13
 frontiers,edu.ucsb.cs156.frontiers.controllers,TeamsController.TeamCreationResponse,0,15,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.controllers,AdminsController.AdminDTO,0,18,0,0,0,3,0,2,0,2
+frontiers,edu.ucsb.cs156.frontiers.controllers,TeamProjectsController.MemberRow,0,73,0,4,0,10,0,5,0,3
 frontiers,edu.ucsb.cs156.frontiers.controllers,TestErrorController,0,8,0,0,0,2,0,2,0,2
 frontiers,edu.ucsb.cs156.frontiers.controllers,RosterStudentsCSVController.RosterSourceType,0,33,0,0,0,6,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.controllers,RosterStudentsController.OrgRemovalResult,0,12,0,0,0,1,0,1,0,1
@@ -104,7 +107,7 @@ frontiers,edu.ucsb.cs156.frontiers.controllers,DokkuTeamAppsController.TeamAppRo
 frontiers,edu.ucsb.cs156.frontiers.controllers,SlackController.SlackMissingMemberView,0,18,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.controllers,TeamsController.TeamSourceType,0,15,0,0,0,3,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.controllers,AdminsController,0,86,0,2,0,19,0,8,0,7
-frontiers,edu.ucsb.cs156.frontiers.controllers,TeamProjectsController,0,975,0,53,0,188,0,67,0,39
+frontiers,edu.ucsb.cs156.frontiers.controllers,TeamProjectsController,0,1035,0,55,0,204,0,70,0,41
 frontiers,edu.ucsb.cs156.frontiers.controllers,JobsController,0,254,0,4,0,69,0,18,0,16
 frontiers,edu.ucsb.cs156.frontiers.controllers,CoursesController.StaffCoursesDTO,0,27,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.controllers,DokkuAccountTranslationsController,0,161,0,4,0,37,0,13,0,11
@@ -114,7 +117,7 @@ frontiers,edu.ucsb.cs156.frontiers.controllers,RosterStudentsController,0,717,0,
 frontiers,edu.ucsb.cs156.frontiers.controllers,DokkuTeamHostsController.TeamHostUpdate,0,9,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.controllers,CSVDownloadsController,0,401,0,8,0,76,0,17,0,13
 frontiers,edu.ucsb.cs156.frontiers.controllers,CoursesController.EmailFormats,0,15,0,0,0,3,0,1,0,1
-frontiers,edu.ucsb.cs156.frontiers.controllers,TeamProjectsController.DashboardRow,0,62,0,0,0,13,0,2,0,2
+frontiers,edu.ucsb.cs156.frontiers.controllers,TeamProjectsController.DashboardRow,0,75,0,0,0,14,0,3,0,3
 frontiers,edu.ucsb.cs156.frontiers.controllers,DokkuTeamAppsController.UploadResult,0,15,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.controllers,DokkuTeamHostsController.TeamHostRow,0,12,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.controllers,GithubGraphQLController,0,177,0,0,0,33,0,8,0,8

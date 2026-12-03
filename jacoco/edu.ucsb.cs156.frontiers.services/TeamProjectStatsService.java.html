@@ -8,10 +8,12 @@ import edu.ucsb.cs156.frontiers.errors.NoLinkedOrganizationException;
 import java.security.NoSuchAlgorithmException;
 import java.security.spec.InvalidKeySpecException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.TreeMap;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.graphql.client.ClientGraphQlResponse;
 import org.springframework.graphql.client.GraphQlClient;
@@ -24,14 +26,15 @@ import org.springframework.web.client.RestClient;
 /**
  * Statistics about the repositories of team projects, from the GitHub GraphQL API: the CI status of
  * the default branch, the numbers of open and merged pull requests, the number of code reviews by
- * members of the team, and the points of the merged pull requests.
+ * members of the team, and the points of the merged pull requests; and the same numbers for each
+ * member of the team, for the pull requests they opened and the reviews they wrote.
  *
  * &lt;p&gt;To make as few calls as practical, one query asks about up to {@link #REPOS_PER_QUERY}
  * repositories at once, with their first 100 pull requests each. Only a repository with more pull
  * requests than that is asked about again, for the rest of them.
  */
 @Service
-<span class="fc" id="L34">@Slf4j</span>
+<span class="fc" id="L37">@Slf4j</span>
 public class TeamProjectStatsService {
 
   /** How many repositories one query asks about. */
@@ -44,15 +47,15 @@ public class TeamProjectStatsService {
   public static final String POINTS_LABEL_COLOR = &quot;fbca04&quot;;
 
   /** The CI status of the latest commit on a repository's default branch. */
-<span class="fc" id="L47">  public enum CiStatus {</span>
+<span class="fc" id="L50">  public enum CiStatus {</span>
     /** Every check passed. */
-<span class="fc" id="L49">    SUCCESS,</span>
+<span class="fc" id="L52">    SUCCESS,</span>
     /** A check failed, or had an error. */
-<span class="fc" id="L51">    FAILURE,</span>
+<span class="fc" id="L54">    FAILURE,</span>
     /** A check has not finished yet, or is expected but has not started. */
-<span class="fc" id="L53">    PENDING,</span>
+<span class="fc" id="L56">    PENDING,</span>
     /** There are no checks, or there is no default branch yet. */
-<span class="fc" id="L55">    NONE</span>
+<span class="fc" id="L58">    NONE</span>
   }
 
   /**
@@ -61,7 +64,18 @@ public class TeamProjectStatsService {
    * @param repoName the name of the repository, in the course's organization
    * @param teamLogins the GitHub logins of the members of the team, whose code reviews are counted
    */
-<span class="fc" id="L64">  public record RepoRequest(String repoName, Set&lt;String&gt; teamLogins) {}</span>
+<span class="fc" id="L67">  public record RepoRequest(String repoName, Set&lt;String&gt; teamLogins) {}</span>
+
+  /**
+   * The statistics of one member of a team in one repository.
+   *
+   * @param openPullRequests the number of open pull requests that they opened
+   * @param mergedPullRequests the number of merged pull requests that they opened
+   * @param codeReviews the number of code reviews, on any pull request, that they wrote
+   * @param points the sum of the points labels on the merged pull requests that they opened
+   */
+<span class="fc" id="L77">  public record MemberStats(</span>
+      int openPullRequests, int mergedPullRequests, int codeReviews, int points) {}
 
   /**
    * The statistics of one repository.
@@ -71,17 +85,20 @@ public class TeamProjectStatsService {
    * @param mergedPullRequests the number of merged pull requests
    * @param teamCodeReviews the number of code reviews, on any pull request, by members of the team
    * @param points the sum of the points labels on the merged pull requests
+   * @param memberStats the statistics of each member of the team, keyed by their GitHub login as
+   *     given in the request; empty if there was an error
    * @param error why there are no statistics, or null if there are
    */
-<span class="fc" id="L76">  public record RepoStats(</span>
+<span class="fc" id="L92">  public record RepoStats(</span>
       CiStatus ciStatus,
       int openPullRequests,
       int mergedPullRequests,
       int teamCodeReviews,
       int points,
+      Map&lt;String, MemberStats&gt; memberStats,
       String error) {
     static RepoStats error(String message) {
-<span class="fc" id="L84">      return new RepoStats(null, 0, 0, 0, 0, message);</span>
+<span class="fc" id="L101">      return new RepoStats(null, 0, 0, 0, 0, Map.of(), message);</span>
     }
   }
 
@@ -97,7 +114,8 @@ public class TeamProjectStatsService {
       fragment PullRequestPage on PullRequestConnection {
         pageInfo { hasNextPage endCursor }
         nodes {
-          merged
+          state
+          author { login }
           labels(first: 20) { nodes { name color } }
           reviews(first: 50, states: [APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED]) {
             nodes { author { login } }
@@ -117,7 +135,8 @@ public class TeamProjectStatsService {
       fragment PullRequestPage on PullRequestConnection {
         pageInfo { hasNextPage endCursor }
         nodes {
-          merged
+          state
+          author { login }
           labels(first: 20) { nodes { name color } }
           reviews(first: 50, states: [APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED]) {
             nodes { author { login } }
@@ -131,14 +150,14 @@ public class TeamProjectStatsService {
   private final ObjectMapper objectMapper;
 
   public TeamProjectStatsService(
-<span class="fc" id="L134">      RestClient.Builder builder, JwtService jwtService, ObjectMapper objectMapper) {</span>
-<span class="fc" id="L135">    this.graphQlClient =</span>
-<span class="fc" id="L136">        HttpSyncGraphQlClient.builder(builder.baseUrl(&quot;https://api.github.com/graphql&quot;).build())</span>
-<span class="fc" id="L137">            .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)</span>
-<span class="fc" id="L138">            .build();</span>
-<span class="fc" id="L139">    this.jwtService = jwtService;</span>
-<span class="fc" id="L140">    this.objectMapper = objectMapper;</span>
-<span class="fc" id="L141">  }</span>
+<span class="fc" id="L153">      RestClient.Builder builder, JwtService jwtService, ObjectMapper objectMapper) {</span>
+<span class="fc" id="L154">    this.graphQlClient =</span>
+<span class="fc" id="L155">        HttpSyncGraphQlClient.builder(builder.baseUrl(&quot;https://api.github.com/graphql&quot;).build())</span>
+<span class="fc" id="L156">            .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)</span>
+<span class="fc" id="L157">            .build();</span>
+<span class="fc" id="L158">    this.jwtService = jwtService;</span>
+<span class="fc" id="L159">    this.objectMapper = objectMapper;</span>
+<span class="fc" id="L160">  }</span>
 
   /**
    * Gets the statistics of some repositories of a course's organization.
@@ -157,92 +176,93 @@ public class TeamProjectStatsService {
           NoSuchAlgorithmException,
           InvalidKeySpecException,
           NoLinkedOrganizationException {
-<span class="fc" id="L160">    List&lt;RepoStats&gt; stats = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L179">    List&lt;RepoStats&gt; stats = new ArrayList&lt;&gt;();</span>
     // with no repositories, GitHub is not asked, not even for a token
-<span class="fc bfc" id="L162" title="All 2 branches covered.">    if (!repos.isEmpty()) {</span>
-<span class="fc" id="L163">      GraphQlClient client =</span>
+<span class="fc bfc" id="L181" title="All 2 branches covered.">    if (!repos.isEmpty()) {</span>
+<span class="fc" id="L182">      GraphQlClient client =</span>
           graphQlClient
-<span class="fc" id="L165">              .mutate()</span>
-<span class="fc" id="L166">              .header(&quot;Authorization&quot;, &quot;Bearer &quot; + jwtService.getInstallationToken(course))</span>
-<span class="fc" id="L167">              .build();</span>
-<span class="fc bfc" id="L168" title="All 2 branches covered.">      for (int start = 0; start &lt; repos.size(); start += REPOS_PER_QUERY) {</span>
-<span class="fc" id="L169">        int end = Math.min(start + REPOS_PER_QUERY, repos.size());</span>
-<span class="fc" id="L170">        stats.addAll(batchStats(client, course.getOrgName(), repos.subList(start, end)));</span>
+<span class="fc" id="L184">              .mutate()</span>
+<span class="fc" id="L185">              .header(&quot;Authorization&quot;, &quot;Bearer &quot; + jwtService.getInstallationToken(course))</span>
+<span class="fc" id="L186">              .build();</span>
+<span class="fc bfc" id="L187" title="All 2 branches covered.">      for (int start = 0; start &lt; repos.size(); start += REPOS_PER_QUERY) {</span>
+<span class="fc" id="L188">        int end = Math.min(start + REPOS_PER_QUERY, repos.size());</span>
+<span class="fc" id="L189">        stats.addAll(batchStats(client, course.getOrgName(), repos.subList(start, end)));</span>
       }
     }
-<span class="fc" id="L173">    return stats;</span>
+<span class="fc" id="L192">    return stats;</span>
   }
 
   private List&lt;RepoStats&gt; batchStats(GraphQlClient client, String org, List&lt;RepoRequest&gt; batch) {
-<span class="fc" id="L177">    StringBuilder variables = new StringBuilder(&quot;$org: String!&quot;);</span>
-<span class="fc" id="L178">    StringBuilder fields = new StringBuilder();</span>
-<span class="fc bfc" id="L179" title="All 2 branches covered.">    for (int i = 0; i &lt; batch.size(); i++) {</span>
-<span class="fc" id="L180">      variables.append(&quot;, $n&quot;).append(i).append(&quot;: String!&quot;);</span>
-<span class="fc" id="L181">      fields</span>
-<span class="fc" id="L182">          .append(&quot;  r&quot;)</span>
-<span class="fc" id="L183">          .append(i)</span>
-<span class="fc" id="L184">          .append(&quot;: repository(owner: $org, name: $n&quot;)</span>
-<span class="fc" id="L185">          .append(i)</span>
-<span class="fc" id="L186">          .append(&quot;) { ...RepoStats }\n&quot;);</span>
+<span class="fc" id="L196">    StringBuilder variables = new StringBuilder(&quot;$org: String!&quot;);</span>
+<span class="fc" id="L197">    StringBuilder fields = new StringBuilder();</span>
+<span class="fc bfc" id="L198" title="All 2 branches covered.">    for (int i = 0; i &lt; batch.size(); i++) {</span>
+<span class="fc" id="L199">      variables.append(&quot;, $n&quot;).append(i).append(&quot;: String!&quot;);</span>
+<span class="fc" id="L200">      fields</span>
+<span class="fc" id="L201">          .append(&quot;  r&quot;)</span>
+<span class="fc" id="L202">          .append(i)</span>
+<span class="fc" id="L203">          .append(&quot;: repository(owner: $org, name: $n&quot;)</span>
+<span class="fc" id="L204">          .append(i)</span>
+<span class="fc" id="L205">          .append(&quot;) { ...RepoStats }\n&quot;);</span>
     }
-<span class="fc" id="L188">    String document = &quot;query TeamProjectStats(&quot; + variables + &quot;) {\n&quot; + fields + &quot;}\n&quot; + FRAGMENTS;</span>
-<span class="fc" id="L189">    GraphQlClient.RequestSpec request = client.document(document).variable(&quot;org&quot;, org);</span>
-<span class="fc bfc" id="L190" title="All 2 branches covered.">    for (int i = 0; i &lt; batch.size(); i++) {</span>
-<span class="fc" id="L191">      request = request.variable(&quot;n&quot; + i, batch.get(i).repoName());</span>
+<span class="fc" id="L207">    String document = &quot;query TeamProjectStats(&quot; + variables + &quot;) {\n&quot; + fields + &quot;}\n&quot; + FRAGMENTS;</span>
+<span class="fc" id="L208">    GraphQlClient.RequestSpec request = client.document(document).variable(&quot;org&quot;, org);</span>
+<span class="fc bfc" id="L209" title="All 2 branches covered.">    for (int i = 0; i &lt; batch.size(); i++) {</span>
+<span class="fc" id="L210">      request = request.variable(&quot;n&quot; + i, batch.get(i).repoName());</span>
     }
-<span class="fc" id="L193">    ClientGraphQlResponse response = request.executeSync();</span>
+<span class="fc" id="L212">    ClientGraphQlResponse response = request.executeSync();</span>
 
-<span class="fc" id="L195">    List&lt;RepoStats&gt; stats = new ArrayList&lt;&gt;();</span>
-<span class="fc bfc" id="L196" title="All 2 branches covered.">    for (int i = 0; i &lt; batch.size(); i++) {</span>
-<span class="fc" id="L197">      RepoRequest repo = batch.get(i);</span>
-<span class="fc" id="L198">      Object value = response.field(&quot;r&quot; + i).getValue();</span>
-<span class="fc bfc" id="L199" title="All 2 branches covered.">      if (value == null) {</span>
-<span class="fc" id="L200">        stats.add(</span>
-<span class="fc" id="L201">            RepoStats.error(</span>
+<span class="fc" id="L214">    List&lt;RepoStats&gt; stats = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L215" title="All 2 branches covered.">    for (int i = 0; i &lt; batch.size(); i++) {</span>
+<span class="fc" id="L216">      RepoRequest repo = batch.get(i);</span>
+<span class="fc" id="L217">      Object value = response.field(&quot;r&quot; + i).getValue();</span>
+<span class="fc bfc" id="L218" title="All 2 branches covered.">      if (value == null) {</span>
+<span class="fc" id="L219">        stats.add(</span>
+<span class="fc" id="L220">            RepoStats.error(</span>
                 &quot;Repository %s/%s was not found on GitHub, or the GitHub app cannot read it.&quot;
-<span class="fc" id="L203">                    .formatted(org, repo.repoName())));</span>
+<span class="fc" id="L222">                    .formatted(org, repo.repoName())));</span>
       } else {
-<span class="fc" id="L205">        stats.add(repoStats(client, org, repo, objectMapper.valueToTree(value)));</span>
+<span class="fc" id="L224">        stats.add(repoStats(client, org, repo, objectMapper.valueToTree(value)));</span>
       }
     }
-<span class="fc" id="L208">    return stats;</span>
+<span class="fc" id="L227">    return stats;</span>
   }
 
   private RepoStats repoStats(GraphQlClient client, String org, RepoRequest repo, JsonNode node) {
-<span class="fc" id="L212">    Tally tally = new Tally(repo.teamLogins());</span>
-<span class="fc" id="L213">    JsonNode page = node.path(&quot;pullRequests&quot;);</span>
-<span class="fc" id="L214">    tally.add(page.path(&quot;nodes&quot;));</span>
-<span class="fc bfc" id="L215" title="All 2 branches covered.">    while (page.path(&quot;pageInfo&quot;).path(&quot;hasNextPage&quot;).asBoolean()) {</span>
-<span class="fc" id="L216">      page =</span>
-<span class="fc" id="L217">          nextPage(client, org, repo.repoName(), page.path(&quot;pageInfo&quot;).path(&quot;endCursor&quot;).asText());</span>
-<span class="fc" id="L218">      tally.add(page.path(&quot;nodes&quot;));</span>
+<span class="fc" id="L231">    Tally tally = new Tally(repo.teamLogins());</span>
+<span class="fc" id="L232">    JsonNode page = node.path(&quot;pullRequests&quot;);</span>
+<span class="fc" id="L233">    tally.add(page.path(&quot;nodes&quot;));</span>
+<span class="fc bfc" id="L234" title="All 2 branches covered.">    while (page.path(&quot;pageInfo&quot;).path(&quot;hasNextPage&quot;).asBoolean()) {</span>
+<span class="fc" id="L235">      page =</span>
+<span class="fc" id="L236">          nextPage(client, org, repo.repoName(), page.path(&quot;pageInfo&quot;).path(&quot;endCursor&quot;).asText());</span>
+<span class="fc" id="L237">      tally.add(page.path(&quot;nodes&quot;));</span>
     }
-<span class="fc" id="L220">    return new RepoStats(</span>
-<span class="fc" id="L221">        ciStatus(</span>
-<span class="fc" id="L222">            node.path(&quot;defaultBranchRef&quot;)</span>
-<span class="fc" id="L223">                .path(&quot;target&quot;)</span>
-<span class="fc" id="L224">                .path(&quot;statusCheckRollup&quot;)</span>
-<span class="fc" id="L225">                .path(&quot;state&quot;)</span>
-<span class="fc" id="L226">                .asText()),</span>
-<span class="fc" id="L227">        node.path(&quot;openPullRequests&quot;).path(&quot;totalCount&quot;).asInt(),</span>
-<span class="fc" id="L228">        node.path(&quot;mergedPullRequests&quot;).path(&quot;totalCount&quot;).asInt(),</span>
-        tally.reviews,
+<span class="fc" id="L239">    return new RepoStats(</span>
+<span class="fc" id="L240">        ciStatus(</span>
+<span class="fc" id="L241">            node.path(&quot;defaultBranchRef&quot;)</span>
+<span class="fc" id="L242">                .path(&quot;target&quot;)</span>
+<span class="fc" id="L243">                .path(&quot;statusCheckRollup&quot;)</span>
+<span class="fc" id="L244">                .path(&quot;state&quot;)</span>
+<span class="fc" id="L245">                .asText()),</span>
+<span class="fc" id="L246">        node.path(&quot;openPullRequests&quot;).path(&quot;totalCount&quot;).asInt(),</span>
+<span class="fc" id="L247">        node.path(&quot;mergedPullRequests&quot;).path(&quot;totalCount&quot;).asInt(),</span>
+<span class="fc" id="L248">        tally.teamCodeReviews(),</span>
         tally.points,
+<span class="fc" id="L250">        tally.memberStats(),</span>
         null);
   }
 
   private JsonNode nextPage(GraphQlClient client, String org, String name, String after) {
-<span class="fc" id="L235">    Object value =</span>
+<span class="fc" id="L255">    Object value =</span>
         client
-<span class="fc" id="L237">            .document(NEXT_PAGE_QUERY)</span>
-<span class="fc" id="L238">            .variable(&quot;org&quot;, org)</span>
-<span class="fc" id="L239">            .variable(&quot;name&quot;, name)</span>
-<span class="fc" id="L240">            .variable(&quot;after&quot;, after)</span>
-<span class="fc" id="L241">            .executeSync()</span>
-<span class="fc" id="L242">            .field(&quot;repository.pullRequests&quot;)</span>
-<span class="fc" id="L243">            .getValue();</span>
+<span class="fc" id="L257">            .document(NEXT_PAGE_QUERY)</span>
+<span class="fc" id="L258">            .variable(&quot;org&quot;, org)</span>
+<span class="fc" id="L259">            .variable(&quot;name&quot;, name)</span>
+<span class="fc" id="L260">            .variable(&quot;after&quot;, after)</span>
+<span class="fc" id="L261">            .executeSync()</span>
+<span class="fc" id="L262">            .field(&quot;repository.pullRequests&quot;)</span>
+<span class="fc" id="L263">            .getValue();</span>
     // a repository that went away between two pages has no more pull requests
-<span class="fc bfc" id="L245" title="All 2 branches covered.">    return value == null ? objectMapper.missingNode() : objectMapper.valueToTree(value);</span>
+<span class="fc bfc" id="L265" title="All 2 branches covered.">    return value == null ? objectMapper.missingNode() : objectMapper.valueToTree(value);</span>
   }
 
   /**
@@ -252,11 +272,11 @@ public class TeamProjectStatsService {
    * @return the CI status
    */
   static CiStatus ciStatus(String state) {
-<span class="fc bfc" id="L255" title="All 4 branches covered.">    return switch (state) {</span>
-<span class="fc" id="L256">      case &quot;SUCCESS&quot; -&gt; CiStatus.SUCCESS;</span>
-<span class="fc" id="L257">      case &quot;FAILURE&quot;, &quot;ERROR&quot; -&gt; CiStatus.FAILURE;</span>
-<span class="fc" id="L258">      case &quot;PENDING&quot;, &quot;EXPECTED&quot; -&gt; CiStatus.PENDING;</span>
-<span class="fc" id="L259">      default -&gt; CiStatus.NONE;</span>
+<span class="fc bfc" id="L275" title="All 4 branches covered.">    return switch (state) {</span>
+<span class="fc" id="L276">      case &quot;SUCCESS&quot; -&gt; CiStatus.SUCCESS;</span>
+<span class="fc" id="L277">      case &quot;FAILURE&quot;, &quot;ERROR&quot; -&gt; CiStatus.FAILURE;</span>
+<span class="fc" id="L278">      case &quot;PENDING&quot;, &quot;EXPECTED&quot; -&gt; CiStatus.PENDING;</span>
+<span class="fc" id="L279">      default -&gt; CiStatus.NONE;</span>
     };
   }
 
@@ -268,42 +288,85 @@ public class TeamProjectStatsService {
    */
   static int points(String labelName) {
     try {
-<span class="fc" id="L271">      return Integer.parseInt(labelName.trim());</span>
-<span class="fc" id="L272">    } catch (NumberFormatException e) {</span>
-<span class="fc" id="L273">      return 0;</span>
+<span class="fc" id="L291">      return Integer.parseInt(labelName.trim());</span>
+<span class="fc" id="L292">    } catch (NumberFormatException e) {</span>
+<span class="fc" id="L293">      return 0;</span>
     }
   }
 
-  /** Counts the team's code reviews and the points of the merged pull requests. */
+  /** The counts of one member of the team, as the pull requests are read. */
+<span class="fc" id="L298">  private static class MemberTally {</span>
+<span class="fc" id="L299">    private int openPullRequests = 0;</span>
+<span class="fc" id="L300">    private int mergedPullRequests = 0;</span>
+<span class="fc" id="L301">    private int codeReviews = 0;</span>
+<span class="fc" id="L302">    private int points = 0;</span>
+
+    MemberStats stats() {
+<span class="fc" id="L305">      return new MemberStats(openPullRequests, mergedPullRequests, codeReviews, points);</span>
+    }
+  }
+
+  /**
+   * Counts the points of the merged pull requests, and each member's pull requests, code reviews
+   * and points. GitHub logins are matched whatever their case.
+   */
   private static class Tally {
     private final Set&lt;String&gt; teamLogins;
-<span class="fc" id="L280">    private int reviews = 0;</span>
-<span class="fc" id="L281">    private int points = 0;</span>
+    // by lower-case login
+<span class="fc" id="L316">    private final Map&lt;String, MemberTally&gt; members = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L317">    private int points = 0;</span>
 
-<span class="fc" id="L283">    Tally(Set&lt;String&gt; teamLogins) {</span>
-<span class="fc" id="L284">      this.teamLogins =</span>
-<span class="fc" id="L285">          teamLogins.stream()</span>
-<span class="fc" id="L286">              .map(login -&gt; login.toLowerCase(Locale.ROOT))</span>
-<span class="fc" id="L287">              .collect(Collectors.toSet());</span>
-<span class="fc" id="L288">    }</span>
+<span class="fc" id="L319">    Tally(Set&lt;String&gt; teamLogins) {</span>
+<span class="fc" id="L320">      this.teamLogins = teamLogins;</span>
+<span class="fc bfc" id="L321" title="All 2 branches covered.">      for (String login : teamLogins) {</span>
+<span class="fc" id="L322">        members.put(key(login), new MemberTally());</span>
+<span class="fc" id="L323">      }</span>
+<span class="fc" id="L324">    }</span>
+
+    private static String key(String login) {
+<span class="fc" id="L327">      return login.toLowerCase(Locale.ROOT);</span>
+    }
 
     void add(JsonNode pullRequests) {
-<span class="fc bfc" id="L291" title="All 2 branches covered.">      for (JsonNode pullRequest : pullRequests) {</span>
-<span class="fc bfc" id="L292" title="All 2 branches covered.">        if (pullRequest.path(&quot;merged&quot;).asBoolean()) {</span>
-<span class="fc bfc" id="L293" title="All 2 branches covered.">          for (JsonNode label : pullRequest.path(&quot;labels&quot;).path(&quot;nodes&quot;)) {</span>
-<span class="fc bfc" id="L294" title="All 2 branches covered.">            if (POINTS_LABEL_COLOR.equalsIgnoreCase(label.path(&quot;color&quot;).asText())) {</span>
-<span class="fc" id="L295">              points += points(label.path(&quot;name&quot;).asText());</span>
+<span class="fc bfc" id="L331" title="All 2 branches covered.">      for (JsonNode pullRequest : pullRequests) {</span>
+<span class="fc" id="L332">        String state = pullRequest.path(&quot;state&quot;).asText();</span>
+        // null for a pull request by someone who is not on the team, or by a deleted user
+<span class="fc" id="L334">        MemberTally author = members.get(key(pullRequest.path(&quot;author&quot;).path(&quot;login&quot;).asText()));</span>
+<span class="fc bfc" id="L335" title="All 2 branches covered.">        if (&quot;MERGED&quot;.equals(state)) {</span>
+<span class="fc" id="L336">          int pullRequestPoints = 0;</span>
+<span class="fc bfc" id="L337" title="All 2 branches covered.">          for (JsonNode label : pullRequest.path(&quot;labels&quot;).path(&quot;nodes&quot;)) {</span>
+<span class="fc bfc" id="L338" title="All 2 branches covered.">            if (POINTS_LABEL_COLOR.equalsIgnoreCase(label.path(&quot;color&quot;).asText())) {</span>
+<span class="fc" id="L339">              pullRequestPoints += points(label.path(&quot;name&quot;).asText());</span>
             }
-<span class="fc" id="L297">          }</span>
-        }
-<span class="fc bfc" id="L299" title="All 2 branches covered.">        for (JsonNode review : pullRequest.path(&quot;reviews&quot;).path(&quot;nodes&quot;)) {</span>
-<span class="fc" id="L300">          String login = review.path(&quot;author&quot;).path(&quot;login&quot;).asText();</span>
-<span class="fc bfc" id="L301" title="All 2 branches covered.">          if (teamLogins.contains(login.toLowerCase(Locale.ROOT))) {</span>
-<span class="fc" id="L302">            reviews++;</span>
+<span class="fc" id="L341">          }</span>
+<span class="fc" id="L342">          points += pullRequestPoints;</span>
+<span class="fc bfc" id="L343" title="All 2 branches covered.">          if (author != null) {</span>
+<span class="fc" id="L344">            author.mergedPullRequests++;</span>
+<span class="fc" id="L345">            author.points += pullRequestPoints;</span>
           }
-<span class="fc" id="L304">        }</span>
-<span class="fc" id="L305">      }</span>
-<span class="fc" id="L306">    }</span>
+<span class="fc bfc" id="L347" title="All 4 branches covered.">        } else if (&quot;OPEN&quot;.equals(state) &amp;&amp; author != null) {</span>
+<span class="fc" id="L348">          author.openPullRequests++;</span>
+        }
+<span class="fc bfc" id="L350" title="All 2 branches covered.">        for (JsonNode review : pullRequest.path(&quot;reviews&quot;).path(&quot;nodes&quot;)) {</span>
+<span class="fc" id="L351">          MemberTally reviewer = members.get(key(review.path(&quot;author&quot;).path(&quot;login&quot;).asText()));</span>
+<span class="fc bfc" id="L352" title="All 2 branches covered.">          if (reviewer != null) {</span>
+<span class="fc" id="L353">            reviewer.codeReviews++;</span>
+          }
+<span class="fc" id="L355">        }</span>
+<span class="fc" id="L356">      }</span>
+<span class="fc" id="L357">    }</span>
+
+    int teamCodeReviews() {
+<span class="fc" id="L360">      return members.values().stream().mapToInt(member -&gt; member.codeReviews).sum();</span>
+    }
+
+    Map&lt;String, MemberStats&gt; memberStats() {
+<span class="fc" id="L364">      Map&lt;String, MemberStats&gt; stats = new TreeMap&lt;&gt;();</span>
+<span class="fc bfc" id="L365" title="All 2 branches covered.">      for (String login : teamLogins) {</span>
+<span class="fc" id="L366">        stats.put(login, members.get(key(login)).stats());</span>
+<span class="fc" id="L367">      }</span>
+<span class="fc" id="L368">      return stats;</span>
+    }
   }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>
