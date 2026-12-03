@@ -2,10 +2,12 @@
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
+import edu.ucsb.cs156.frontiers.entities.CachedRepo;
 import edu.ucsb.cs156.frontiers.entities.Course;
 import edu.ucsb.cs156.frontiers.entities.CourseStaff;
 import edu.ucsb.cs156.frontiers.entities.RosterStudent;
 import edu.ucsb.cs156.frontiers.enums.OrgStatus;
+import edu.ucsb.cs156.frontiers.repositories.CachedRepoRepository;
 import edu.ucsb.cs156.frontiers.repositories.CourseRepository;
 import edu.ucsb.cs156.frontiers.repositories.CourseStaffRepository;
 import edu.ucsb.cs156.frontiers.repositories.RosterStudentRepository;
@@ -13,7 +15,9 @@ import edu.ucsb.cs156.frontiers.utilities.WebhookSecurityUtils;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -26,12 +30,16 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = &quot;Webhooks Controller&quot;)
 @RestController
 @RequestMapping(&quot;/api/webhooks&quot;)
-<span class="fc" id="L29">@Slf4j</span>
+<span class="fc" id="L33">@Slf4j</span>
 public class WebhookController {
 
   private final CourseRepository courseRepository;
   private final RosterStudentRepository rosterStudentRepository;
   private final CourseStaffRepository courseStaffRepository;
+  private final CachedRepoRepository cachedRepoRepository;
+
+  /** The actions of GitHub's {@code repository} event that change the repo cache. */
+<span class="fc" id="L42">  private static final Set&lt;String&gt; REPO_CACHE_ACTIONS = Set.of(&quot;created&quot;, &quot;deleted&quot;, &quot;renamed&quot;);</span>
 
   @Value(&quot;${app.webhook.secret}&quot;)
   private String webhookSecret;
@@ -39,176 +47,234 @@ public class WebhookController {
   public WebhookController(
       CourseRepository courseRepository,
       RosterStudentRepository rosterStudentRepository,
-<span class="fc" id="L42">      CourseStaffRepository courseStaffRepository) {</span>
-<span class="fc" id="L43">    this.courseRepository = courseRepository;</span>
-<span class="fc" id="L44">    this.rosterStudentRepository = rosterStudentRepository;</span>
-<span class="fc" id="L45">    this.courseStaffRepository = courseStaffRepository;</span>
-<span class="fc" id="L46">  }</span>
+      CourseStaffRepository courseStaffRepository,
+<span class="fc" id="L51">      CachedRepoRepository cachedRepoRepository) {</span>
+<span class="fc" id="L52">    this.courseRepository = courseRepository;</span>
+<span class="fc" id="L53">    this.rosterStudentRepository = rosterStudentRepository;</span>
+<span class="fc" id="L54">    this.courseStaffRepository = courseStaffRepository;</span>
+<span class="fc" id="L55">    this.cachedRepoRepository = cachedRepoRepository;</span>
+<span class="fc" id="L56">  }</span>
 
   /**
-   * Accepts webhooks from GitHub, currently to update the membership status of a RosterStudent.
+   * Accepts webhooks from GitHub: to update the membership status of a RosterStudent or
+   * CourseStaff, to unlink a course when the GitHub App is uninstalled, and to keep the repo cache
+   * up to date when a repository is created, deleted or renamed.
    *
-   * @param jsonBody body of the webhook. The description of the currently used webhook is available
-   *     in docs/webhooks.md
+   * @param jsonBody body of the webhook. The description of the currently used webhooks is
+   *     available in docs/webhooks.md
    * @param signature the GitHub webhook signature header for security validation
+   * @param event the name of the GitHub event, e.g. {@code repository} or {@code organization}
    * @return either the word success so GitHub will not flag the webhook as a failure, or the
    *     updated RosterStudent
    */
   @PostMapping(&quot;/github&quot;)
   public ResponseEntity&lt;String&gt; createGitHubWebhook(
       @RequestBody String requestBody,
-      @RequestHeader(value = &quot;X-Hub-Signature-256&quot;, required = false) String signature)
+      @RequestHeader(value = &quot;X-Hub-Signature-256&quot;, required = false) String signature,
+      @RequestHeader(value = &quot;X-GitHub-Event&quot;, required = false) String event)
       throws JsonProcessingException, NoSuchAlgorithmException, InvalidKeyException {
 
     // Validate webhook signature
-<span class="fc bfc" id="L64" title="All 2 branches covered.">    if (!WebhookSecurityUtils.validateGitHubSignature(requestBody, signature, webhookSecret)) {</span>
-<span class="fc" id="L65">      log.error(&quot;Webhook signature validation failed&quot;);</span>
-<span class="fc" id="L66">      return ResponseEntity.status(401).body(&quot;Unauthorized: Invalid signature&quot;);</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">    if (!WebhookSecurityUtils.validateGitHubSignature(requestBody, signature, webhookSecret)) {</span>
+<span class="fc" id="L79">      log.error(&quot;Webhook signature validation failed&quot;);</span>
+<span class="fc" id="L80">      return ResponseEntity.status(401).body(&quot;Unauthorized: Invalid signature&quot;);</span>
     }
 
     // Parse JSON after signature validation
     JsonNode jsonBody;
     try {
-<span class="fc" id="L72">      jsonBody = new com.fasterxml.jackson.databind.ObjectMapper().readTree(requestBody);</span>
-<span class="fc" id="L73">    } catch (JsonProcessingException e) {</span>
-<span class="fc" id="L74">      log.error(&quot;Failed to parse webhook JSON body&quot;, e);</span>
-<span class="fc" id="L75">      return ResponseEntity.badRequest().body(&quot;Invalid JSON&quot;);</span>
-<span class="fc" id="L76">    }</span>
+<span class="fc" id="L86">      jsonBody = new com.fasterxml.jackson.databind.ObjectMapper().readTree(requestBody);</span>
+<span class="fc" id="L87">    } catch (JsonProcessingException e) {</span>
+<span class="fc" id="L88">      log.error(&quot;Failed to parse webhook JSON body&quot;, e);</span>
+<span class="fc" id="L89">      return ResponseEntity.badRequest().body(&quot;Invalid JSON&quot;);</span>
+<span class="fc" id="L90">    }</span>
 
-<span class="fc" id="L78">    log.info(&quot;Received GitHub webhook payload&quot;);</span>
+<span class="fc" id="L92">    log.info(&quot;Received GitHub webhook payload&quot;);</span>
 
-<span class="fc bfc" id="L80" title="All 2 branches covered.">    if (!jsonBody.has(&quot;action&quot;)) {</span>
-<span class="fc" id="L81">      return ResponseEntity.ok().body(&quot;success&quot;);</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">    if (!jsonBody.has(&quot;action&quot;)) {</span>
+<span class="fc" id="L95">      return ResponseEntity.ok().body(&quot;success&quot;);</span>
     }
 
-<span class="fc" id="L84">    String action = jsonBody.get(&quot;action&quot;).asText();</span>
-<span class="fc" id="L85">    log.info(&quot;Webhook action: {}&quot;, action);</span>
+<span class="fc" id="L98">    String action = jsonBody.get(&quot;action&quot;).asText();</span>
+<span class="fc" id="L99">    log.info(&quot;Webhook event: {}, action: {}&quot;, event, action);</span>
 
-    // Handle GitHub App uninstall (installation deleted)
-<span class="fc bfc" id="L88" title="All 2 branches covered.">    if (action.equals(&quot;deleted&quot;)) {</span>
-<span class="fc bfc" id="L89" title="All 4 branches covered.">      if (!jsonBody.has(&quot;installation&quot;) || !jsonBody.get(&quot;installation&quot;).has(&quot;id&quot;)) {</span>
-<span class="fc" id="L90">        return ResponseEntity.ok().body(&quot;success&quot;);</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">    if (&quot;repository&quot;.equals(event)) {</span>
+<span class="fc" id="L102">      return updateRepoCache(action, jsonBody);</span>
+    }
+
+    // Handle GitHub App uninstall (installation deleted). An event about a single repository, such
+    // as a repository that was deleted, has a &quot;repository&quot; object, and must not unlink the course.
+<span class="fc bfc" id="L107" title="All 4 branches covered.">    if (action.equals(&quot;deleted&quot;) &amp;&amp; !jsonBody.has(&quot;repository&quot;)) {</span>
+<span class="fc bfc" id="L108" title="All 4 branches covered.">      if (!jsonBody.has(&quot;installation&quot;) || !jsonBody.get(&quot;installation&quot;).has(&quot;id&quot;)) {</span>
+<span class="fc" id="L109">        return ResponseEntity.ok().body(&quot;success&quot;);</span>
       }
-<span class="fc" id="L92">      String installationIdForUninstall = jsonBody.get(&quot;installation&quot;).get(&quot;id&quot;).asText();</span>
-<span class="fc" id="L93">      log.info(&quot;Processing uninstall for Installation ID: {}&quot;, installationIdForUninstall);</span>
-<span class="fc" id="L94">      Optional&lt;Course&gt; courseForUninstall =</span>
-<span class="fc" id="L95">          courseRepository.findByInstallationId(installationIdForUninstall);</span>
-<span class="fc" id="L96">      log.info(&quot;Course found for uninstall: {}&quot;, courseForUninstall.isPresent());</span>
-<span class="fc bfc" id="L97" title="All 2 branches covered.">      if (courseForUninstall.isPresent()) {</span>
-<span class="fc" id="L98">        Course c = courseForUninstall.get();</span>
-<span class="fc" id="L99">        c.setInstallationId(null);</span>
-<span class="fc" id="L100">        c.setOrgName(null);</span>
-<span class="fc" id="L101">        courseRepository.save(c);</span>
-<span class="fc" id="L102">      } else {</span>
-<span class="fc" id="L103">        log.warn(</span>
+<span class="fc" id="L111">      String installationIdForUninstall = jsonBody.get(&quot;installation&quot;).get(&quot;id&quot;).asText();</span>
+<span class="fc" id="L112">      log.info(&quot;Processing uninstall for Installation ID: {}&quot;, installationIdForUninstall);</span>
+<span class="fc" id="L113">      Optional&lt;Course&gt; courseForUninstall =</span>
+<span class="fc" id="L114">          courseRepository.findByInstallationId(installationIdForUninstall);</span>
+<span class="fc" id="L115">      log.info(&quot;Course found for uninstall: {}&quot;, courseForUninstall.isPresent());</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">      if (courseForUninstall.isPresent()) {</span>
+<span class="fc" id="L117">        Course c = courseForUninstall.get();</span>
+<span class="fc" id="L118">        c.setInstallationId(null);</span>
+<span class="fc" id="L119">        c.setOrgName(null);</span>
+<span class="fc" id="L120">        courseRepository.save(c);</span>
+<span class="fc" id="L121">      } else {</span>
+<span class="fc" id="L122">        log.warn(</span>
             &quot;No course found with installation ID for uninstall: {}&quot;, installationIdForUninstall);
       }
-<span class="fc" id="L106">      return ResponseEntity.ok().body(&quot;success&quot;);</span>
+<span class="fc" id="L125">      return ResponseEntity.ok().body(&quot;success&quot;);</span>
     }
 
     // Early return if not an action we care about
-<span class="fc bfc" id="L110" title="All 4 branches covered.">    if (!action.equals(&quot;member_added&quot;) &amp;&amp; !action.equals(&quot;member_invited&quot;)) {</span>
-<span class="fc" id="L111">      return ResponseEntity.ok().body(&quot;success&quot;);</span>
+<span class="fc bfc" id="L129" title="All 4 branches covered.">    if (!action.equals(&quot;member_added&quot;) &amp;&amp; !action.equals(&quot;member_invited&quot;)) {</span>
+<span class="fc" id="L130">      return ResponseEntity.ok().body(&quot;success&quot;);</span>
     }
 
     // Extract GitHub login based on payload structure
-<span class="fc" id="L115">    String githubLogin = null;</span>
-<span class="fc" id="L116">    String installationId = null;</span>
-<span class="fc" id="L117">    OrgStatus role = null;</span>
+<span class="fc" id="L134">    String githubLogin = null;</span>
+<span class="fc" id="L135">    String installationId = null;</span>
+<span class="fc" id="L136">    OrgStatus role = null;</span>
 
     // For member_added events, the structure is different
-<span class="fc bfc" id="L120" title="All 2 branches covered.">    if (action.equals(&quot;member_added&quot;)) {</span>
-<span class="fc bfc" id="L121" title="All 2 branches covered.">      if (!jsonBody.has(&quot;membership&quot;)</span>
-<span class="fc bfc" id="L122" title="All 2 branches covered.">          || !jsonBody.get(&quot;membership&quot;).has(&quot;user&quot;)</span>
-<span class="fc bfc" id="L123" title="All 2 branches covered.">          || !jsonBody.get(&quot;membership&quot;).has(&quot;role&quot;)</span>
-<span class="fc bfc" id="L124" title="All 2 branches covered.">          || !jsonBody.get(&quot;membership&quot;).get(&quot;user&quot;).has(&quot;login&quot;)</span>
-<span class="fc bfc" id="L125" title="All 2 branches covered.">          || !jsonBody.has(&quot;installation&quot;)</span>
-<span class="fc bfc" id="L126" title="All 2 branches covered.">          || !jsonBody.get(&quot;installation&quot;).has(&quot;id&quot;)) {</span>
-<span class="fc" id="L127">        return ResponseEntity.ok().body(&quot;success&quot;);</span>
+<span class="fc bfc" id="L139" title="All 2 branches covered.">    if (action.equals(&quot;member_added&quot;)) {</span>
+<span class="fc bfc" id="L140" title="All 2 branches covered.">      if (!jsonBody.has(&quot;membership&quot;)</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">          || !jsonBody.get(&quot;membership&quot;).has(&quot;user&quot;)</span>
+<span class="fc bfc" id="L142" title="All 2 branches covered.">          || !jsonBody.get(&quot;membership&quot;).has(&quot;role&quot;)</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">          || !jsonBody.get(&quot;membership&quot;).get(&quot;user&quot;).has(&quot;login&quot;)</span>
+<span class="fc bfc" id="L144" title="All 2 branches covered.">          || !jsonBody.has(&quot;installation&quot;)</span>
+<span class="fc bfc" id="L145" title="All 2 branches covered.">          || !jsonBody.get(&quot;installation&quot;).has(&quot;id&quot;)) {</span>
+<span class="fc" id="L146">        return ResponseEntity.ok().body(&quot;success&quot;);</span>
       }
 
-<span class="fc" id="L130">      githubLogin = jsonBody.get(&quot;membership&quot;).get(&quot;user&quot;).get(&quot;login&quot;).asText();</span>
-<span class="fc" id="L131">      installationId = jsonBody.get(&quot;installation&quot;).get(&quot;id&quot;).asText();</span>
-<span class="fc" id="L132">      String textRole = jsonBody.get(&quot;membership&quot;).get(&quot;role&quot;).asText();</span>
-<span class="fc bfc" id="L133" title="All 2 branches covered.">      if (textRole.equals(&quot;admin&quot;)) {</span>
-<span class="fc" id="L134">        role = OrgStatus.OWNER;</span>
+<span class="fc" id="L149">      githubLogin = jsonBody.get(&quot;membership&quot;).get(&quot;user&quot;).get(&quot;login&quot;).asText();</span>
+<span class="fc" id="L150">      installationId = jsonBody.get(&quot;installation&quot;).get(&quot;id&quot;).asText();</span>
+<span class="fc" id="L151">      String textRole = jsonBody.get(&quot;membership&quot;).get(&quot;role&quot;).asText();</span>
+<span class="fc bfc" id="L152" title="All 2 branches covered.">      if (textRole.equals(&quot;admin&quot;)) {</span>
+<span class="fc" id="L153">        role = OrgStatus.OWNER;</span>
       } else {
-<span class="fc" id="L136">        role = OrgStatus.MEMBER;</span>
+<span class="fc" id="L155">        role = OrgStatus.MEMBER;</span>
       }
-<span class="fc" id="L138">    }</span>
+<span class="fc" id="L157">    }</span>
     // For member_invited events, use the original structure
     else { // must be &quot;member_invited&quot; based on earlier check
-<span class="fc bfc" id="L141" title="All 2 branches covered.">      if (!jsonBody.has(&quot;user&quot;)</span>
-<span class="fc bfc" id="L142" title="All 2 branches covered.">          || !jsonBody.get(&quot;user&quot;).has(&quot;login&quot;)</span>
-<span class="fc bfc" id="L143" title="All 2 branches covered.">          || !jsonBody.has(&quot;installation&quot;)</span>
-<span class="fc bfc" id="L144" title="All 2 branches covered.">          || !jsonBody.get(&quot;installation&quot;).has(&quot;id&quot;)) {</span>
-<span class="fc" id="L145">        return ResponseEntity.ok().body(&quot;success&quot;);</span>
+<span class="fc bfc" id="L160" title="All 2 branches covered.">      if (!jsonBody.has(&quot;user&quot;)</span>
+<span class="fc bfc" id="L161" title="All 2 branches covered.">          || !jsonBody.get(&quot;user&quot;).has(&quot;login&quot;)</span>
+<span class="fc bfc" id="L162" title="All 2 branches covered.">          || !jsonBody.has(&quot;installation&quot;)</span>
+<span class="fc bfc" id="L163" title="All 2 branches covered.">          || !jsonBody.get(&quot;installation&quot;).has(&quot;id&quot;)) {</span>
+<span class="fc" id="L164">        return ResponseEntity.ok().body(&quot;success&quot;);</span>
       }
 
-<span class="fc" id="L148">      githubLogin = jsonBody.get(&quot;user&quot;).get(&quot;login&quot;).asText();</span>
-<span class="fc" id="L149">      installationId = jsonBody.get(&quot;installation&quot;).get(&quot;id&quot;).asText();</span>
+<span class="fc" id="L167">      githubLogin = jsonBody.get(&quot;user&quot;).get(&quot;login&quot;).asText();</span>
+<span class="fc" id="L168">      installationId = jsonBody.get(&quot;installation&quot;).get(&quot;id&quot;).asText();</span>
     }
 
-<span class="fc" id="L152">    log.info(&quot;GitHub login: {}, Installation ID: {}&quot;, githubLogin, installationId);</span>
+<span class="fc" id="L171">    log.info(&quot;GitHub login: {}, Installation ID: {}&quot;, githubLogin, installationId);</span>
 
-<span class="fc" id="L154">    Optional&lt;Course&gt; course = courseRepository.findByInstallationId(installationId);</span>
-<span class="fc" id="L155">    log.info(&quot;Course found: {}&quot;, course.isPresent());</span>
+<span class="fc" id="L173">    Optional&lt;Course&gt; course = courseRepository.findByInstallationId(installationId);</span>
+<span class="fc" id="L174">    log.info(&quot;Course found: {}&quot;, course.isPresent());</span>
 
-<span class="fc bfc" id="L157" title="All 2 branches covered.">    if (!course.isPresent()) {</span>
-<span class="fc" id="L158">      log.warn(&quot;No course found with installation ID: {}&quot;, installationId);</span>
-<span class="fc" id="L159">      return ResponseEntity.ok().body(&quot;success&quot;);</span>
+<span class="fc bfc" id="L176" title="All 2 branches covered.">    if (!course.isPresent()) {</span>
+<span class="fc" id="L177">      log.warn(&quot;No course found with installation ID: {}&quot;, installationId);</span>
+<span class="fc" id="L178">      return ResponseEntity.ok().body(&quot;success&quot;);</span>
     }
 
-<span class="fc" id="L162">    Optional&lt;RosterStudent&gt; student =</span>
-<span class="fc" id="L163">        rosterStudentRepository.findByCourseAndGithubLogin(course.get(), githubLogin);</span>
-<span class="fc" id="L164">    Optional&lt;CourseStaff&gt; staff =</span>
-<span class="fc" id="L165">        courseStaffRepository.findByCourseAndGithubLogin(course.get(), githubLogin);</span>
-<span class="fc" id="L166">    log.info(&quot;Student found: {}&quot;, student.isPresent());</span>
-<span class="fc" id="L167">    log.info(&quot;Staff found: {}&quot;, staff.isPresent());</span>
+<span class="fc" id="L181">    Optional&lt;RosterStudent&gt; student =</span>
+<span class="fc" id="L182">        rosterStudentRepository.findByCourseAndGithubLogin(course.get(), githubLogin);</span>
+<span class="fc" id="L183">    Optional&lt;CourseStaff&gt; staff =</span>
+<span class="fc" id="L184">        courseStaffRepository.findByCourseAndGithubLogin(course.get(), githubLogin);</span>
+<span class="fc" id="L185">    log.info(&quot;Student found: {}&quot;, student.isPresent());</span>
+<span class="fc" id="L186">    log.info(&quot;Staff found: {}&quot;, staff.isPresent());</span>
 
-<span class="fc bfc" id="L169" title="All 4 branches covered.">    if (!student.isPresent() &amp;&amp; !staff.isPresent()) {</span>
-<span class="fc" id="L170">      log.warn(</span>
+<span class="fc bfc" id="L188" title="All 4 branches covered.">    if (!student.isPresent() &amp;&amp; !staff.isPresent()) {</span>
+<span class="fc" id="L189">      log.warn(</span>
           &quot;No student or staff found with GitHub login: {} in course: {}&quot;,
           githubLogin,
-<span class="fc" id="L173">          course.get().getCourseName());</span>
-<span class="fc" id="L174">      return ResponseEntity.ok().body(&quot;success&quot;);</span>
+<span class="fc" id="L192">          course.get().getCourseName());</span>
+<span class="fc" id="L193">      return ResponseEntity.ok().body(&quot;success&quot;);</span>
     }
-<span class="fc" id="L176">    StringBuilder response = new StringBuilder();</span>
-<span class="fc bfc" id="L177" title="All 2 branches covered.">    if (student.isPresent()) {</span>
-<span class="fc" id="L178">      RosterStudent updatedStudent = student.get();</span>
-<span class="fc" id="L179">      log.info(&quot;Current student org status: {}&quot;, updatedStudent.getOrgStatus());</span>
+<span class="fc" id="L195">    StringBuilder response = new StringBuilder();</span>
+<span class="fc bfc" id="L196" title="All 2 branches covered.">    if (student.isPresent()) {</span>
+<span class="fc" id="L197">      RosterStudent updatedStudent = student.get();</span>
+<span class="fc" id="L198">      log.info(&quot;Current student org status: {}&quot;, updatedStudent.getOrgStatus());</span>
 
       // Update status based on action
-<span class="fc bfc" id="L182" title="All 2 branches covered.">      if (action.equals(&quot;member_added&quot;)) {</span>
-<span class="fc" id="L183">        updatedStudent.setOrgStatus(role);</span>
-<span class="fc" id="L184">        log.info(&quot;Setting status to {}&quot;, role.toString());</span>
+<span class="fc bfc" id="L201" title="All 2 branches covered.">      if (action.equals(&quot;member_added&quot;)) {</span>
+<span class="fc" id="L202">        updatedStudent.setOrgStatus(role);</span>
+<span class="fc" id="L203">        log.info(&quot;Setting status to {}&quot;, role.toString());</span>
       } else { // must be &quot;member_invited&quot; based on earlier check
-<span class="fc" id="L186">        updatedStudent.setOrgStatus(OrgStatus.INVITED);</span>
-<span class="fc" id="L187">        log.info(&quot;Setting status to INVITED&quot;);</span>
+<span class="fc" id="L205">        updatedStudent.setOrgStatus(OrgStatus.INVITED);</span>
+<span class="fc" id="L206">        log.info(&quot;Setting status to INVITED&quot;);</span>
       }
 
-<span class="fc" id="L190">      rosterStudentRepository.save(updatedStudent);</span>
-<span class="fc" id="L191">      log.info(&quot;Student saved with new org status: {}&quot;, updatedStudent.getOrgStatus());</span>
-<span class="fc" id="L192">      response.append(updatedStudent);</span>
+<span class="fc" id="L209">      rosterStudentRepository.save(updatedStudent);</span>
+<span class="fc" id="L210">      log.info(&quot;Student saved with new org status: {}&quot;, updatedStudent.getOrgStatus());</span>
+<span class="fc" id="L211">      response.append(updatedStudent);</span>
     }
-<span class="fc bfc" id="L194" title="All 2 branches covered.">    if (staff.isPresent()) {</span>
-<span class="fc" id="L195">      CourseStaff updatedStaff = staff.get();</span>
-<span class="fc" id="L196">      log.info(&quot;Current course staff member org status: {}&quot;, updatedStaff.getOrgStatus());</span>
+<span class="fc bfc" id="L213" title="All 2 branches covered.">    if (staff.isPresent()) {</span>
+<span class="fc" id="L214">      CourseStaff updatedStaff = staff.get();</span>
+<span class="fc" id="L215">      log.info(&quot;Current course staff member org status: {}&quot;, updatedStaff.getOrgStatus());</span>
 
       // Update status based on action
-<span class="fc bfc" id="L199" title="All 2 branches covered.">      if (action.equals(&quot;member_added&quot;)) {</span>
-<span class="fc" id="L200">        updatedStaff.setOrgStatus(role);</span>
-<span class="fc" id="L201">        log.info(&quot;Setting status to {}&quot;, role.toString());</span>
+<span class="fc bfc" id="L218" title="All 2 branches covered.">      if (action.equals(&quot;member_added&quot;)) {</span>
+<span class="fc" id="L219">        updatedStaff.setOrgStatus(role);</span>
+<span class="fc" id="L220">        log.info(&quot;Setting status to {}&quot;, role.toString());</span>
       } else { // must be &quot;member_invited&quot; based on earlier check
-<span class="fc" id="L203">        updatedStaff.setOrgStatus(OrgStatus.INVITED);</span>
-<span class="fc" id="L204">        log.info(&quot;Setting status to INVITED&quot;);</span>
+<span class="fc" id="L222">        updatedStaff.setOrgStatus(OrgStatus.INVITED);</span>
+<span class="fc" id="L223">        log.info(&quot;Setting status to INVITED&quot;);</span>
       }
 
-<span class="fc" id="L207">      courseStaffRepository.save(updatedStaff);</span>
-<span class="fc" id="L208">      log.info(&quot;Course staff member saved with new org status: {}&quot;, updatedStaff.getOrgStatus());</span>
-<span class="fc" id="L209">      response.append(updatedStaff);</span>
+<span class="fc" id="L226">      courseStaffRepository.save(updatedStaff);</span>
+<span class="fc" id="L227">      log.info(&quot;Course staff member saved with new org status: {}&quot;, updatedStaff.getOrgStatus());</span>
+<span class="fc" id="L228">      response.append(updatedStaff);</span>
     }
-<span class="fc" id="L211">    return ResponseEntity.ok().body(response.toString());</span>
+<span class="fc" id="L230">    return ResponseEntity.ok().body(response.toString());</span>
+  }
+
+  /**
+   * Updates the repo cache of every course linked to the installation that sent a {@code
+   * repository} event: a created or renamed repository is added or renamed, and a deleted one is
+   * removed. Repositories are matched by their GitHub id. Other actions, and installations that no
+   * course is linked to, are ignored.
+   *
+   * @param action the event's action, e.g. {@code created}
+   * @param jsonBody the event's payload
+   * @return the word success, so that GitHub does not flag the webhook as a failure
+   */
+  private ResponseEntity&lt;String&gt; updateRepoCache(String action, JsonNode jsonBody) {
+<span class="fc" id="L244">    JsonNode repository = jsonBody.path(&quot;repository&quot;);</span>
+<span class="fc" id="L245">    JsonNode installation = jsonBody.path(&quot;installation&quot;);</span>
+<span class="fc bfc" id="L246" title="All 2 branches covered.">    if (!REPO_CACHE_ACTIONS.contains(action)</span>
+<span class="fc bfc" id="L247" title="All 2 branches covered.">        || !repository.has(&quot;id&quot;)</span>
+<span class="fc bfc" id="L248" title="All 2 branches covered.">        || !repository.has(&quot;name&quot;)</span>
+<span class="fc bfc" id="L249" title="All 2 branches covered.">        || !installation.has(&quot;id&quot;)) {</span>
+<span class="fc" id="L250">      return ResponseEntity.ok().body(&quot;success&quot;);</span>
+    }
+<span class="fc" id="L252">    long githubRepoId = repository.get(&quot;id&quot;).asLong();</span>
+<span class="fc" id="L253">    String repoName = repository.get(&quot;name&quot;).asText();</span>
+<span class="fc" id="L254">    String installationId = installation.get(&quot;id&quot;).asText();</span>
+
+<span class="fc" id="L256">    List&lt;Course&gt; courses = courseRepository.findAllByInstallationId(installationId);</span>
+<span class="fc" id="L257">    log.info(</span>
+        &quot;Repository {} ({}) {}: updating the repo cache of {} course(s) with installation ID {}&quot;,
+        repoName,
+<span class="fc" id="L260">        githubRepoId,</span>
+        action,
+<span class="fc" id="L262">        courses.size(),</span>
+        installationId);
+<span class="fc bfc" id="L264" title="All 2 branches covered.">    for (Course course : courses) {</span>
+<span class="fc" id="L265">      Optional&lt;CachedRepo&gt; cached =</span>
+<span class="fc" id="L266">          cachedRepoRepository.findByCourseIdAndGithubRepoId(course.getId(), githubRepoId);</span>
+<span class="fc bfc" id="L267" title="All 2 branches covered.">      if (action.equals(&quot;deleted&quot;)) {</span>
+<span class="fc" id="L268">        cached.ifPresent(cachedRepoRepository::delete);</span>
+      } else {
+<span class="fc" id="L270">        CachedRepo repo =</span>
+<span class="fc" id="L271">            cached.orElseGet(</span>
+<span class="fc" id="L272">                () -&gt; CachedRepo.builder().course(course).githubRepoId(githubRepoId).build());</span>
+<span class="fc" id="L273">        repo.setRepoName(repoName);</span>
+<span class="fc" id="L274">        cachedRepoRepository.save(repo);</span>
+      }
+<span class="fc" id="L276">    }</span>
+<span class="fc" id="L277">    return ResponseEntity.ok().body(&quot;success&quot;);</span>
   }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>
