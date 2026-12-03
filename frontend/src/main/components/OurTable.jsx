@@ -3,6 +3,7 @@ import {
   createColumnHelper,
   flexRender,
   getCoreRowModel,
+  getExpandedRowModel,
   getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table";
@@ -10,7 +11,19 @@ import { Button } from "react-bootstrap";
 import SortCaret from "main/components/Common/SortCaret";
 import { convertOldStyleColumnsToNewStyle } from "main/components/OurTableUtils";
 
-function OurTable({ data, columns, testid = "testid" }) {
+// getSubRows: optional; gives the rows nested under a row, if any. A nested row
+// is shown only while its row is expanded, e.g. by a button in a cell that
+// calls row.getToggleExpandedHandler(). Rows are identified by row.id, which is
+// the row's index for a row at the top, e.g. "2", and is its row's id, a dot
+// and its index for a nested row, e.g. "2.0".
+// getRowProps: optional; gives more props for a row's <tr>, e.g. a className.
+function OurTable({
+  data,
+  columns,
+  testid = "testid",
+  getSubRows,
+  getRowProps,
+}) {
   const newColumns = convertOldStyleColumnsToNewStyle(columns);
   const memoizedData = useMemo(() => data, [data]);
   const memoizedColumns = useMemo(() => newColumns, [newColumns]);
@@ -20,6 +33,8 @@ function OurTable({ data, columns, testid = "testid" }) {
     columns: memoizedColumns,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
+    getSubRows,
+    getExpandedRowModel: getExpandedRowModel(),
   });
 
   return (
@@ -60,15 +75,16 @@ function OurTable({ data, columns, testid = "testid" }) {
       </thead>
       <tbody>
         {table.getRowModel().rows.map((row) => {
-          const rowTestId = `${testid}-row-${row.index}`;
+          const rowTestId = `${testid}-row-${row.id}`;
           return (
             <tr
+              {...getRowProps?.(row)}
               data-testid={rowTestId}
               // Stryker disable next-line StringLiteral : React key property not exposed in dom
               key={rowTestId}
             >
               {row.getVisibleCells().map((cell) => {
-                const testId = `${testid}-cell-row-${cell.row.index}-col-${cell.column.id}`;
+                const testId = `${testid}-cell-row-${cell.row.id}-col-${cell.column.id}`;
                 return (
                   <td
                     data-testid={testId}

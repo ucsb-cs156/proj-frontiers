@@ -90,6 +90,35 @@ describe("TeamTabComponent tests", () => {
     expect(screen.queryByTestId(`TeamsForm-cancel`)).not.toBeInTheDocument();
   });
 
+  test("opens, scrolls to and highlights the team it is given", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    axiosMock
+      .onGet("/api/teams/all?courseId=1")
+      .reply(200, teamsFixtures.teams);
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TeamsTabComponent
+          courseId={1}
+          testIdPrefix={testId}
+          currentUser={currentUserFixtures.instructorUser}
+          highlightedTeamId="4"
+        />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId(`${testId}-teams-table-4-item`)).toHaveClass(
+        "border-warning",
+      ),
+    );
+    expect(
+      screen.getByTestId(`${testId}-teams-table-4-name`).closest("button"),
+    ).toHaveAttribute("aria-expanded", "true");
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+    delete Element.prototype.scrollIntoView;
+  });
+
   test("student view shows only current user's teams with no instructor controls", async () => {
     const studentTeams = [
       ...teamsFixtures.teams,
