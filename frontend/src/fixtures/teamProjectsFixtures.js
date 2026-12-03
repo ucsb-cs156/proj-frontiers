@@ -293,4 +293,35 @@ teamProjectsFixtures.studentDashboardRows = teamProjectsFixtures.dashboardRows
     })),
   }));
 
+// The repo cache of the course's organization, as GET /api/repocache/search
+// gives its rows.
+teamProjectsFixtures.repoCache = [
+  { githubRepoId: 101, repoName: "jpa00-alice" },
+  { githubRepoId: 102, repoName: "proj-courses-s26-01" },
+  { githubRepoId: 103, repoName: "proj-courses-s26-02" },
+  { githubRepoId: 104, repoName: "proj-dining-s26-02" },
+  { githubRepoId: 105, repoName: "proj-happycows-s26-02" },
+  { githubRepoId: 106, repoName: "proj-organic-s26-01" },
+  { githubRepoId: 107, repoName: "team-s26-01-notes" },
+];
+
+// What GET /api/repocache/search answers for a query, for the stories: the
+// names that start with it come first, then those that contain it elsewhere,
+// ignoring case, at most 20 of them.
+teamProjectsFixtures.searchRepoCache = (query) => {
+  const text = (query ?? "").trim().toLowerCase();
+  if (text === "") {
+    return [];
+  }
+  const startsWith = teamProjectsFixtures.repoCache.filter((repo) =>
+    repo.repoName.toLowerCase().startsWith(text),
+  );
+  const containsElsewhere = teamProjectsFixtures.repoCache.filter(
+    (repo) =>
+      !repo.repoName.toLowerCase().startsWith(text) &&
+      repo.repoName.toLowerCase().includes(text),
+  );
+  return [...startsWith, ...containsElsewhere].slice(0, 20);
+};
+
 export default teamProjectsFixtures;
