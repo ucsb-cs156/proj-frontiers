@@ -35,8 +35,11 @@ export default function StudentTeamProjectsTabComponent({
     contents = (
       <>
         <p data-testid={`${testId}-text`}>
-          The repositories that your team works on. Open a team to see them;
-          each one opens on GitHub.
+          The repositories that your teams work on, with statistics from GitHub.
+          Open a team to see them; each repository opens on GitHub. Team code
+          reviews are reviews by members of the team. Points are the sum of the
+          labels, colored #FBCA04 and named with a whole number, on merged pull
+          requests.
         </p>
         {teams.map((team) => (
           <StudentTeamProjectsCard

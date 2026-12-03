@@ -70,8 +70,9 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
  * asked each time.
  *
  * <p>All of this is for the course staff, except {@code GET /student}, with which a student sees
- * the projects of their own teams. {@code GET /dashboard} adds statistics from GitHub to each
- * project, for the Team Project Dashboard.
+ * the projects of their own teams, and {@code GET /student/dashboard}, with which a student sees
+ * the statistics of one of their own teams' projects. {@code GET /dashboard} adds statistics from
+ * GitHub to each project, for the Team Project Dashboard.
  */
 @Tag(name = "Team Projects")
 @RequestMapping("/api/teamprojects")
@@ -245,14 +246,7 @@ public class TeamProjectsController extends ApiController {
   public List<StudentTeamProjects> getStudentTeamProjects(
       @Parameter(name = "courseId") @RequestParam Long courseId) {
     Course course = ensureCourseExists(courseId);
-    String email = getCurrentUser().getUser().getEmail();
-    Optional<RosterStudent> rosterStudent =
-        rosterStudentRepository.findByCourseIdAndEmail(courseId, email);
-    if (rosterStudent.isEmpty()) {
-      return List.of();
-    }
-    return rosterStudent.get().getTeamMembers().stream()
-        .map(TeamMember::getTeam)
+    return currentUsersTeams(courseId).stream()
         .sorted(Comparator.comparing(Team::getName, String.CASE_INSENSITIVE_ORDER))
         .map(
             team ->
@@ -288,22 +282,42 @@ public class TeamProjectsController extends ApiController {
   public List<DashboardRow> getDashboard(@Parameter(name = "courseId") @RequestParam Long courseId)
       throws JsonProcessingException, NoSuchAlgorithmException, InvalidKeySpecException {
     Course course = ensureCourseExists(courseId);
-    List<TeamProject> projects =
-        teamProjectRepository.findByTeamCourseIdOrderByTeamNameAscRepoNameAsc(courseId);
-    List<RepoStats> stats =
-        teamProjectStatsService.statsFor(
-            course,
-            projects.stream()
-                .map(
-                    project ->
-                        new RepoRequest(
-                            project.getRepoName(), githubLogins(course, project.getTeam())))
-                .toList());
-    List<DashboardRow> rows = new ArrayList<>();
-    for (int i = 0; i < projects.size(); i++) {
-      rows.add(DashboardRow.from(TeamProjectRow.from(projects.get(i), course), stats.get(i)));
-    }
-    return rows;
+    return dashboardRows(
+        course, teamProjectRepository.findByTeamCourseIdOrderByTeamNameAscRepoNameAsc(courseId));
+  }
+
+  /**
+   * The statistics of the projects of one of the current user's own teams in a course, as on the
+   * Team Project Dashboard. The user is found on the course's roster by email, as {@code
+   * CourseSecurity.hasCourseMemberPermissions} does; a team the user is not on is treated as not
+   * found, and GitHub is not asked about it.
+   *
+   * @param courseId the id of the course
+   * @param teamId the id of one of the current user's teams in the course
+   * @return one row per project of the team, sorted by repository name
+   * @throws JsonProcessingException if the GitHub app's token cannot be made
+   * @throws NoSuchAlgorithmException if the GitHub app's key cannot be used
+   * @throws InvalidKeySpecException if the GitHub app's key cannot be used
+   */
+  @Operation(
+      summary = "The projects of one of the current user's teams, with statistics from GitHub",
+      description =
+          "The same statistics as the Team Project Dashboard, for the projects of one team that the"
+              + " current user is on. A team the user is not on is a 404.")
+  @PreAuthorize("@CourseSecurity.hasCourseMemberPermissions(#root, #courseId)")
+  @GetMapping("/student/dashboard")
+  public List<DashboardRow> getStudentTeamDashboard(
+      @Parameter(name = "courseId") @RequestParam Long courseId,
+      @Parameter(name = "teamId") @RequestParam Long teamId)
+      throws JsonProcessingException, NoSuchAlgorithmException, InvalidKeySpecException {
+    Course course = ensureCourseExists(courseId);
+    Team team =
+        currentUsersTeams(courseId).stream()
+            .filter(candidate -> candidate.getId().equals(teamId))
+            .findFirst()
+            .orElseThrow(() -> new EntityNotFoundException(Team.class, teamId));
+    return dashboardRows(
+        course, teamProjectRepository.findByTeamIdOrderByRepoNameAsc(team.getId()));
   }
 
   /**
@@ -624,6 +638,42 @@ public class TeamProjectsController extends ApiController {
             : Objects.requireNonNullElse(team.getTeamMembers(), List.<TeamMember>of()).stream()
                 .map(member -> member.getRosterStudent().getGithubLogin());
     return logins.filter(Objects::nonNull).collect(Collectors.toSet());
+  }
+
+  /**
+   * Puts team projects and the statistics of their repositories together, asking GitHub about all
+   * of them at once.
+   */
+  private List<DashboardRow> dashboardRows(Course course, List<TeamProject> projects)
+      throws JsonProcessingException, NoSuchAlgorithmException, InvalidKeySpecException {
+    List<RepoStats> stats =
+        teamProjectStatsService.statsFor(
+            course,
+            projects.stream()
+                .map(
+                    project ->
+                        new RepoRequest(
+                            project.getRepoName(), githubLogins(course, project.getTeam())))
+                .toList());
+    List<DashboardRow> rows = new ArrayList<>();
+    for (int i = 0; i < projects.size(); i++) {
+      rows.add(DashboardRow.from(TeamProjectRow.from(projects.get(i), course), stats.get(i)));
+    }
+    return rows;
+  }
+
+  /**
+   * The current user's teams in a course. The user is found on the course's roster by email; a user
+   * who is not on the roster has no teams.
+   */
+  private List<Team> currentUsersTeams(Long courseId) {
+    String email = getCurrentUser().getUser().getEmail();
+    Optional<RosterStudent> rosterStudent =
+        rosterStudentRepository.findByCourseIdAndEmail(courseId, email);
+    if (rosterStudent.isEmpty()) {
+      return List.of();
+    }
+    return rosterStudent.get().getTeamMembers().stream().map(TeamMember::getTeam).toList();
   }
 
   private Course ensureCourseExists(Long courseId) {

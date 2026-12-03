@@ -39,6 +39,16 @@ export function studentTeamProjectsQueryKey(courseId) {
 }
 
 /**
+ * Query key of the statistics of the projects of one of the current user's
+ * teams, as on the Team Project Dashboard.
+ */
+export function studentTeamDashboardQueryKey(courseId, teamId) {
+  return [
+    `/api/teamprojects/student/dashboard?courseId=${courseId}&teamId=${teamId}`,
+  ];
+}
+
+/**
  * Where the card of one of a student's teams keeps, in local storage, whether
  * it was left open.
  */
