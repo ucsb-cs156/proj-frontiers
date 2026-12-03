@@ -22,6 +22,7 @@ import { dokkuTeamAppsFixtures } from "fixtures/dokkuTeamAppsFixtures";
 import { dokkuTeamHostsFixtures } from "fixtures/dokkuTeamHostsFixtures";
 import { newAssignmentsFixtures } from "fixtures/newAssignmentsFixtures";
 import { apiKeysFixtures, apiKeysFixturesNow } from "fixtures/apiKeysFixtures";
+import teamProjectsFixtures from "fixtures/teamProjectsFixtures";
 
 export default {
   title: "pages/Instructor/InstructorCourseShowPage",
@@ -582,6 +583,14 @@ ExampleCourseWithTeamProjectsTab.parameters = {
           },
           { status: 200 },
         );
+      }),
+      http.get("/api/teams/all", () => {
+        return HttpResponse.json(teamProjectsFixtures.teams, { status: 200 });
+      }),
+      http.get("/api/teamprojects", () => {
+        return HttpResponse.json(teamProjectsFixtures.threeProjects, {
+          status: 200,
+        });
       }),
     ],
   },

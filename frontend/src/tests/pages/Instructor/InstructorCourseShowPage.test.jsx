@@ -1461,6 +1461,7 @@ describe("InstructorCourseShowPage tests", () => {
         DOKKU_MANAGER: false,
         TRACK_TEAM_PROJECTS: trackTeamProjects,
       });
+      axiosMock.onGet("/api/teamprojects").reply(200, []);
     };
 
     const renderPage = () =>
@@ -1507,9 +1508,14 @@ describe("InstructorCourseShowPage tests", () => {
         "InstructorCourseShowPage-team-projects-tab-component",
       );
       expect(tab.parentElement).toHaveClass("pt-2");
-      expect(tab).toHaveTextContent(
-        "Team projects for this course will appear here.",
+      expect(tab).toContainElement(
+        screen.getByTestId(
+          "InstructorCourseShowPage-set-up-team-projects-card",
+        ),
       );
+      expect(
+        screen.getByRole("button", { name: "Set up Team Projects" }),
+      ).toBeInTheDocument();
     });
 
     test("is hidden when the TRACK_TEAM_PROJECTS option is disabled", async () => {
