@@ -22,6 +22,7 @@ import { dokkuTeamAppsFixtures } from "fixtures/dokkuTeamAppsFixtures";
 import { dokkuTeamHostsFixtures } from "fixtures/dokkuTeamHostsFixtures";
 import { newAssignmentsFixtures } from "fixtures/newAssignmentsFixtures";
 import { apiKeysFixtures, apiKeysFixturesNow } from "fixtures/apiKeysFixtures";
+import teamProjectsFixtures from "fixtures/teamProjectsFixtures";
 
 export default {
   title: "pages/Instructor/InstructorCourseShowPage",
@@ -585,6 +586,78 @@ ExampleCourseWithCATMETab.parameters = {
       }),
     ],
   },
+};
+
+export const ExampleCourseWithTeamProjectsTab = Template.bind({});
+ExampleCourseWithTeamProjectsTab.args = {
+  suppressMemoryRouter: true,
+};
+ExampleCourseWithTeamProjectsTab.parameters = {
+  msw: {
+    handlers: [
+      ...basicHandlers,
+      http.get("/api/rosterStudents/course/7", () => {
+        return HttpResponse.json(rosterStudents, {
+          status: 200,
+        });
+      }),
+      http.get("/api/coursestaff/course", () => {
+        return HttpResponse.json([], { status: 200 });
+      }),
+      http.get("/api/jobs/course", () => {
+        return HttpResponse.json([], { status: 200 });
+      }),
+      http.get("/api/course/options", () => {
+        return HttpResponse.json(
+          {
+            ENABLE_CANVAS: false,
+            TRANSLATE_SECTIONS: false,
+            DOKKU_MANAGER: false,
+            ENABLE_API_KEYS: false,
+            TRACK_TEAM_PROJECTS: true,
+          },
+          { status: 200 },
+        );
+      }),
+      http.get("/api/teams/all", () => {
+        return HttpResponse.json(teamProjectsFixtures.teams, { status: 200 });
+      }),
+      http.get("/api/teamprojects", () => {
+        return HttpResponse.json(teamProjectsFixtures.threeProjects, {
+          status: 200,
+        });
+      }),
+      http.get("/api/teamprojects/dashboard", () => {
+        return HttpResponse.json(teamProjectsFixtures.dashboardRows, {
+          status: 200,
+        });
+      }),
+    ],
+  },
+};
+
+// The Team Projects tab, with the Team Project Dashboard open. Clicking a
+// team on it goes to that team on the Teams tab.
+function dashboardOpen(Story) {
+  window.localStorage.setItem("frontiers.teamProjects.7.dashboardCard", "true");
+  window.localStorage.removeItem("frontiers.teamProjects.7.setUpCard");
+  return <Story />;
+}
+
+export const ExampleCourseWithTeamProjectDashboard = Template.bind({});
+ExampleCourseWithTeamProjectDashboard.args = {
+  suppressMemoryRouter: true,
+};
+ExampleCourseWithTeamProjectDashboard.decorators = [dashboardOpen];
+ExampleCourseWithTeamProjectDashboard.parameters = {
+  reactRouter: reactRouterParameters({
+    location: {
+      pathParams: { id: "7" },
+      searchParams: { tab: "team-projects" },
+    },
+    routing: { path: "/instructor/courses/:id" },
+  }),
+  msw: ExampleCourseWithTeamProjectsTab.parameters.msw,
 };
 
 export const ExampleCourseWithNewAssignmentsTab = Template.bind({});

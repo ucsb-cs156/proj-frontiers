@@ -2,10 +2,12 @@ package edu.ucsb.cs156.frontiers.controllers;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
+import edu.ucsb.cs156.frontiers.entities.CachedRepo;
 import edu.ucsb.cs156.frontiers.entities.Course;
 import edu.ucsb.cs156.frontiers.entities.CourseStaff;
 import edu.ucsb.cs156.frontiers.entities.RosterStudent;
 import edu.ucsb.cs156.frontiers.enums.OrgStatus;
+import edu.ucsb.cs156.frontiers.repositories.CachedRepoRepository;
 import edu.ucsb.cs156.frontiers.repositories.CourseRepository;
 import edu.ucsb.cs156.frontiers.repositories.CourseStaffRepository;
 import edu.ucsb.cs156.frontiers.repositories.RosterStudentRepository;
@@ -13,7 +15,9 @@ import edu.ucsb.cs156.frontiers.utilities.WebhookSecurityUtils;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -32,6 +36,10 @@ public class WebhookController {
   private final CourseRepository courseRepository;
   private final RosterStudentRepository rosterStudentRepository;
   private final CourseStaffRepository courseStaffRepository;
+  private final CachedRepoRepository cachedRepoRepository;
+
+  /** The actions of GitHub's {@code repository} event that change the repo cache. */
+  private static final Set<String> REPO_CACHE_ACTIONS = Set.of("created", "deleted", "renamed");
 
   @Value("${app.webhook.secret}")
   private String webhookSecret;
@@ -39,25 +47,31 @@ public class WebhookController {
   public WebhookController(
       CourseRepository courseRepository,
       RosterStudentRepository rosterStudentRepository,
-      CourseStaffRepository courseStaffRepository) {
+      CourseStaffRepository courseStaffRepository,
+      CachedRepoRepository cachedRepoRepository) {
     this.courseRepository = courseRepository;
     this.rosterStudentRepository = rosterStudentRepository;
     this.courseStaffRepository = courseStaffRepository;
+    this.cachedRepoRepository = cachedRepoRepository;
   }
 
   /**
-   * Accepts webhooks from GitHub, currently to update the membership status of a RosterStudent.
+   * Accepts webhooks from GitHub: to update the membership status of a RosterStudent or
+   * CourseStaff, to unlink a course when the GitHub App is uninstalled, and to keep the repo cache
+   * up to date when a repository is created, deleted or renamed.
    *
-   * @param jsonBody body of the webhook. The description of the currently used webhook is available
-   *     in docs/webhooks.md
+   * @param jsonBody body of the webhook. The description of the currently used webhooks is
+   *     available in docs/webhooks.md
    * @param signature the GitHub webhook signature header for security validation
+   * @param event the name of the GitHub event, e.g. {@code repository} or {@code organization}
    * @return either the word success so GitHub will not flag the webhook as a failure, or the
    *     updated RosterStudent
    */
   @PostMapping("/github")
   public ResponseEntity<String> createGitHubWebhook(
       @RequestBody String requestBody,
-      @RequestHeader(value = "X-Hub-Signature-256", required = false) String signature)
+      @RequestHeader(value = "X-Hub-Signature-256", required = false) String signature,
+      @RequestHeader(value = "X-GitHub-Event", required = false) String event)
       throws JsonProcessingException, NoSuchAlgorithmException, InvalidKeyException {
 
     // Validate webhook signature
@@ -82,10 +96,15 @@ public class WebhookController {
     }
 
     String action = jsonBody.get("action").asText();
-    log.info("Webhook action: {}", action);
+    log.info("Webhook event: {}, action: {}", event, action);
 
-    // Handle GitHub App uninstall (installation deleted)
-    if (action.equals("deleted")) {
+    if ("repository".equals(event)) {
+      return updateRepoCache(action, jsonBody);
+    }
+
+    // Handle GitHub App uninstall (installation deleted). An event about a single repository, such
+    // as a repository that was deleted, has a "repository" object, and must not unlink the course.
+    if (action.equals("deleted") && !jsonBody.has("repository")) {
       if (!jsonBody.has("installation") || !jsonBody.get("installation").has("id")) {
         return ResponseEntity.ok().body("success");
       }
@@ -209,5 +228,52 @@ public class WebhookController {
       response.append(updatedStaff);
     }
     return ResponseEntity.ok().body(response.toString());
+  }
+
+  /**
+   * Updates the repo cache of every course linked to the installation that sent a {@code
+   * repository} event: a created or renamed repository is added or renamed, and a deleted one is
+   * removed. Repositories are matched by their GitHub id. Other actions, and installations that no
+   * course is linked to, are ignored.
+   *
+   * @param action the event's action, e.g. {@code created}
+   * @param jsonBody the event's payload
+   * @return the word success, so that GitHub does not flag the webhook as a failure
+   */
+  private ResponseEntity<String> updateRepoCache(String action, JsonNode jsonBody) {
+    JsonNode repository = jsonBody.path("repository");
+    JsonNode installation = jsonBody.path("installation");
+    if (!REPO_CACHE_ACTIONS.contains(action)
+        || !repository.has("id")
+        || !repository.has("name")
+        || !installation.has("id")) {
+      return ResponseEntity.ok().body("success");
+    }
+    long githubRepoId = repository.get("id").asLong();
+    String repoName = repository.get("name").asText();
+    String installationId = installation.get("id").asText();
+
+    List<Course> courses = courseRepository.findAllByInstallationId(installationId);
+    log.info(
+        "Repository {} ({}) {}: updating the repo cache of {} course(s) with installation ID {}",
+        repoName,
+        githubRepoId,
+        action,
+        courses.size(),
+        installationId);
+    for (Course course : courses) {
+      Optional<CachedRepo> cached =
+          cachedRepoRepository.findByCourseIdAndGithubRepoId(course.getId(), githubRepoId);
+      if (action.equals("deleted")) {
+        cached.ifPresent(cachedRepoRepository::delete);
+      } else {
+        CachedRepo repo =
+            cached.orElseGet(
+                () -> CachedRepo.builder().course(course).githubRepoId(githubRepoId).build());
+        repo.setRepoName(repoName);
+        cachedRepoRepository.save(repo);
+      }
+    }
+    return ResponseEntity.ok().body("success");
   }
 }
