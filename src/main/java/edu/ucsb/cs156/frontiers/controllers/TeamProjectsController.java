@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.opencsv.CSVReader;
 import com.opencsv.exceptions.CsvException;
 import edu.ucsb.cs156.frontiers.entities.Course;
+import edu.ucsb.cs156.frontiers.entities.CourseStaff;
 import edu.ucsb.cs156.frontiers.entities.RosterStudent;
 import edu.ucsb.cs156.frontiers.entities.Team;
 import edu.ucsb.cs156.frontiers.entities.TeamMember;
@@ -15,6 +16,10 @@ import edu.ucsb.cs156.frontiers.repositories.TeamProjectRepository;
 import edu.ucsb.cs156.frontiers.repositories.TeamRepository;
 import edu.ucsb.cs156.frontiers.services.TeamProjectGithubService;
 import edu.ucsb.cs156.frontiers.services.TeamProjectGithubService.TeamRepoCheck;
+import edu.ucsb.cs156.frontiers.services.TeamProjectStatsService;
+import edu.ucsb.cs156.frontiers.services.TeamProjectStatsService.CiStatus;
+import edu.ucsb.cs156.frontiers.services.TeamProjectStatsService.RepoRequest;
+import edu.ucsb.cs156.frontiers.services.TeamProjectStatsService.RepoStats;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -34,8 +39,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVPrinter;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -61,7 +70,8 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
  * asked each time.
  *
  * <p>All of this is for the course staff, except {@code GET /student}, with which a student sees
- * the projects of their own teams.
+ * the projects of their own teams. {@code GET /dashboard} adds statistics from GitHub to each
+ * project, for the Team Project Dashboard.
  */
 @Tag(name = "Team Projects")
 @RequestMapping("/api/teamprojects")
@@ -93,6 +103,8 @@ public class TeamProjectsController extends ApiController {
   @Autowired private RosterStudentRepository rosterStudentRepository;
 
   @Autowired private TeamProjectGithubService teamProjectGithubService;
+
+  @Autowired private TeamProjectStatsService teamProjectStatsService;
 
   /**
    * One row of the table of team projects.
@@ -130,6 +142,57 @@ public class TeamProjectsController extends ApiController {
    * @param projects the projects of the team, sorted by repository name
    */
   public record StudentTeamProjects(Long teamId, String teamName, List<TeamProjectRow> projects) {}
+
+  /**
+   * One row of the Team Project Dashboard: a team project, with statistics about its repository
+   * from GitHub.
+   *
+   * @param id the id of the team project
+   * @param teamId the id of the team
+   * @param teamName the name of the team
+   * @param repoName the name of the repository
+   * @param repoUrl the address of the repository on GitHub
+   * @param ciStatus the CI status of the default branch; null if there was an error
+   * @param openPullRequests the number of open pull requests
+   * @param mergedPullRequests the number of merged pull requests
+   * @param teamCodeReviews the number of code reviews by members of the team
+   * @param points the sum of the points labels of the merged pull requests
+   * @param error why there are no statistics, or null if there are
+   */
+  public record DashboardRow(
+      Long id,
+      Long teamId,
+      String teamName,
+      String repoName,
+      String repoUrl,
+      CiStatus ciStatus,
+      int openPullRequests,
+      int mergedPullRequests,
+      int teamCodeReviews,
+      int points,
+      String error) {
+    /**
+     * Puts a team project's row and its statistics together.
+     *
+     * @param row the row of the team project
+     * @param stats the statistics of its repository
+     * @return the dashboard row
+     */
+    public static DashboardRow from(TeamProjectRow row, RepoStats stats) {
+      return new DashboardRow(
+          row.id(),
+          row.teamId(),
+          row.teamName(),
+          row.repoName(),
+          row.repoUrl(),
+          stats.ciStatus(),
+          stats.openPullRequests(),
+          stats.mergedPullRequests(),
+          stats.teamCodeReviews(),
+          stats.points(),
+          stats.error());
+    }
+  }
 
   /**
    * Whether a repository can be made a project of a team.
@@ -200,6 +263,47 @@ public class TeamProjectsController extends ApiController {
                         .map(project -> TeamProjectRow.from(project, course))
                         .toList()))
         .toList();
+  }
+
+  /**
+   * The Team Project Dashboard: every team project of a course, with statistics about its
+   * repository from GitHub. GitHub is asked each time; with no team projects, it is not asked.
+   *
+   * @param courseId the id of the course
+   * @return one row per team project, sorted by team name and then by repository name
+   * @throws JsonProcessingException if the GitHub app's token cannot be made
+   * @throws NoSuchAlgorithmException if the GitHub app's key cannot be used
+   * @throws InvalidKeySpecException if the GitHub app's key cannot be used
+   */
+  @Operation(
+      summary = "The team projects of a course, with statistics from GitHub",
+      description =
+          "For each team project: the CI status of the repository's default branch, its numbers of"
+              + " open and merged pull requests, the number of code reviews by members of the team,"
+              + " and the sum of the points labels (color #FBCA04, named with a whole number) of"
+              + " its merged pull requests. A repository that GitHub does not give has an error"
+              + " instead.")
+  @PreAuthorize("@CourseSecurity.hasManagePermissions(#root, #courseId)")
+  @GetMapping("/dashboard")
+  public List<DashboardRow> getDashboard(@Parameter(name = "courseId") @RequestParam Long courseId)
+      throws JsonProcessingException, NoSuchAlgorithmException, InvalidKeySpecException {
+    Course course = ensureCourseExists(courseId);
+    List<TeamProject> projects =
+        teamProjectRepository.findByTeamCourseIdOrderByTeamNameAscRepoNameAsc(courseId);
+    List<RepoStats> stats =
+        teamProjectStatsService.statsFor(
+            course,
+            projects.stream()
+                .map(
+                    project ->
+                        new RepoRequest(
+                            project.getRepoName(), githubLogins(course, project.getTeam())))
+                .toList());
+    List<DashboardRow> rows = new ArrayList<>();
+    for (int i = 0; i < projects.size(); i++) {
+      rows.add(DashboardRow.from(TeamProjectRow.from(projects.get(i), course), stats.get(i)));
+    }
+    return rows;
   }
 
   /**
@@ -501,6 +605,25 @@ public class TeamProjectsController extends ApiController {
               "Team %s has write permission or higher on %s."
                   .formatted(team.getName(), actualFullName));
     };
+  }
+
+  /**
+   * The GitHub logins of the members of a team, whose code reviews count on the dashboard. The
+   * members of a staff team are the course staff. Members who have not linked a GitHub account are
+   * left out.
+   *
+   * @param course the course of the team
+   * @param team the team
+   * @return the GitHub logins of its members
+   */
+  static Set<String> githubLogins(Course course, Team team) {
+    Stream<String> logins =
+        Boolean.TRUE.equals(team.getIsStaffTeam())
+            ? Objects.requireNonNullElse(course.getCourseStaff(), List.<CourseStaff>of()).stream()
+                .map(CourseStaff::getGithubLogin)
+            : Objects.requireNonNullElse(team.getTeamMembers(), List.<TeamMember>of()).stream()
+                .map(member -> member.getRosterStudent().getGithubLogin());
+    return logins.filter(Objects::nonNull).collect(Collectors.toSet());
   }
 
   private Course ensureCourseExists(Long courseId) {

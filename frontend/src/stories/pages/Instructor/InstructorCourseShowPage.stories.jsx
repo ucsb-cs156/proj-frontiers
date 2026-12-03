@@ -592,8 +592,37 @@ ExampleCourseWithTeamProjectsTab.parameters = {
           status: 200,
         });
       }),
+      http.get("/api/teamprojects/dashboard", () => {
+        return HttpResponse.json(teamProjectsFixtures.dashboardRows, {
+          status: 200,
+        });
+      }),
     ],
   },
+};
+
+// The Team Projects tab, with the Team Project Dashboard open. Clicking a
+// team on it goes to that team on the Teams tab.
+function dashboardOpen(Story) {
+  window.localStorage.setItem("frontiers.teamProjects.7.dashboardCard", "true");
+  window.localStorage.removeItem("frontiers.teamProjects.7.setUpCard");
+  return <Story />;
+}
+
+export const ExampleCourseWithTeamProjectDashboard = Template.bind({});
+ExampleCourseWithTeamProjectDashboard.args = {
+  suppressMemoryRouter: true,
+};
+ExampleCourseWithTeamProjectDashboard.decorators = [dashboardOpen];
+ExampleCourseWithTeamProjectDashboard.parameters = {
+  reactRouter: reactRouterParameters({
+    location: {
+      pathParams: { id: "7" },
+      searchParams: { tab: "team-projects" },
+    },
+    routing: { path: "/instructor/courses/:id" },
+  }),
+  msw: ExampleCourseWithTeamProjectsTab.parameters.msw,
 };
 
 export const ExampleCourseWithNewAssignmentsTab = Template.bind({});

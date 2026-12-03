@@ -47,6 +47,32 @@ export function studentTeamCardStorageKey(courseId, teamId) {
 }
 
 /**
+ * Query key of the Team Project Dashboard of a course. It starts with the key
+ * of the list of team projects, so that creating, deleting or uploading team
+ * projects, which invalidate that key, also invalidate the dashboard: React
+ * Query invalidates every query whose key starts with the given one.
+ */
+export function teamProjectDashboardQueryKey(courseId) {
+  return [teamProjectsQueryKey(courseId), "dashboard"];
+}
+
+/**
+ * Where the Team Project Dashboard card of a course keeps, in local storage,
+ * whether it was left open.
+ */
+export function teamProjectDashboardCardStorageKey(courseId) {
+  return `frontiers.teamProjects.${courseId}.dashboardCard`;
+}
+
+/**
+ * The link, from a course page, to a team on its Teams tab, which opens the
+ * team, scrolls to it and highlights it.
+ */
+export function teamsTabLink(teamId) {
+  return `?tab=teams&team=${teamId}`;
+}
+
+/**
  * GitHub repository names are 1 to 100 letters, digits, hyphens, underscores
  * and periods, and are not "." or "..". The backend applies the same rule.
  */

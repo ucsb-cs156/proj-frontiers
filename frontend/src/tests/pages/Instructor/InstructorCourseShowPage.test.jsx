@@ -28,6 +28,8 @@ import { dokkuAccountTranslationsFixtures } from "fixtures/dokkuAccountTranslati
 import { apiKeysFixtures } from "fixtures/apiKeysFixtures";
 import { newAssignmentsFixtures } from "fixtures/newAssignmentsFixtures";
 import slackFixtures from "fixtures/slackFixtures";
+import teamProjectsFixtures from "fixtures/teamProjectsFixtures";
+import { teamsFixtures } from "fixtures/TeamsFixtures";
 import { expect, vi } from "vitest";
 
 const mockedNavigate = vi.fn();
@@ -1464,10 +1466,10 @@ describe("InstructorCourseShowPage tests", () => {
       axiosMock.onGet("/api/teamprojects").reply(200, []);
     };
 
-    const renderPage = () =>
+    const renderPage = (url = "/instructor/courses/7") =>
       render(
         <QueryClientProvider client={queryClient}>
-          <MemoryRouter initialEntries={["/instructor/courses/7"]}>
+          <MemoryRouter initialEntries={[url]}>
             <Routes>
               <Route
                 path="/instructor/courses/:id"
@@ -1477,6 +1479,105 @@ describe("InstructorCourseShowPage tests", () => {
           </MemoryRouter>
         </QueryClientProvider>,
       );
+
+    test("is not loaded until it is first opened", async () => {
+      setupCourse7WithTeamProjectsOption(true);
+
+      renderPage();
+
+      const teamProjectsTab = await screen.findByRole("tab", {
+        name: "Team Projects",
+      });
+      expect(
+        screen.queryByTestId(
+          "InstructorCourseShowPage-team-projects-tab-component",
+        ),
+      ).not.toBeInTheDocument();
+
+      fireEvent.click(teamProjectsTab);
+
+      expect(
+        screen.getByTestId(
+          "InstructorCourseShowPage-team-projects-tab-component",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    describe("with the scrolling of the Teams tab to a team", () => {
+      beforeEach(() => {
+        // jsdom does not scroll
+        Element.prototype.scrollIntoView = vi.fn();
+      });
+
+      afterEach(() => {
+        delete Element.prototype.scrollIntoView;
+      });
+
+      test("?team= opens and highlights that team on the Teams tab", async () => {
+        setupCourse7WithTeamProjectsOption(true);
+        axiosMock
+          .onGet("/api/teams/all?courseId=7")
+          .reply(200, teamsFixtures.teams);
+
+        renderPage("/instructor/courses/7?tab=teams&team=4");
+
+        await waitFor(() =>
+          expect(
+            screen.getByTestId("InstructorCourseShowPage-teams-table-4-item"),
+          ).toHaveClass("border-warning"),
+        );
+        expect(screen.getByRole("tab", { name: "Teams" })).toHaveAttribute(
+          "aria-selected",
+          "true",
+        );
+        expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+      });
+
+      test("a team on the Team Project Dashboard links to that team on the Teams tab", async () => {
+        setupCourse7WithTeamProjectsOption(true);
+        axiosMock
+          .onGet("/api/teams/all?courseId=7")
+          .reply(200, teamsFixtures.teams);
+        axiosMock.onGet("/api/teamprojects/dashboard").reply(200, [
+          {
+            ...teamProjectsFixtures.dashboardRows[0],
+            teamId: 4,
+            teamName: "team2",
+          },
+        ]);
+        window.localStorage.setItem(
+          "frontiers.teamProjects.7.dashboardCard",
+          "true",
+        );
+
+        renderPage("/instructor/courses/7?tab=team-projects");
+
+        const link = await screen.findByTestId(
+          "InstructorCourseShowPage-team-project-dashboard-table-cell-row-0-col-teamName-link",
+        );
+        expect(
+          screen.getByTestId("InstructorCourseShowPage-teams-table-4-item"),
+        ).not.toHaveClass("border-warning");
+
+        fireEvent.click(link);
+
+        await waitFor(() =>
+          expect(screen.getByRole("tab", { name: "Teams" })).toHaveAttribute(
+            "aria-selected",
+            "true",
+          ),
+        );
+        expect(
+          screen.getByTestId("InstructorCourseShowPage-teams-table-4-item"),
+        ).toHaveClass("border-warning");
+        expect(
+          screen
+            .getByTestId("InstructorCourseShowPage-teams-table-4-name")
+            .closest("button"),
+        ).toHaveAttribute("aria-expanded", "true");
+        expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+      });
+    });
 
     test("is shown, right after Teams, when the TRACK_TEAM_PROJECTS option is enabled", async () => {
       setupCourse7WithTeamProjectsOption(true);

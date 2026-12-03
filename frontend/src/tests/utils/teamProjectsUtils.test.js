@@ -10,6 +10,9 @@ import {
   onTeamProjectMutationError,
   setUpTeamProjectsCardStorageKey,
   studentTeamCardStorageKey,
+  teamProjectDashboardCardStorageKey,
+  teamProjectDashboardQueryKey,
+  teamsTabLink,
   studentTeamProjectsQueryKey,
   teamProjectErrorMessage,
   teamProjectsCsvUrl,
@@ -40,6 +43,14 @@ describe("teamProjectsUtils tests", () => {
     expect(studentTeamCardStorageKey(7, 11)).toBe(
       "frontiers.studentTeamProjects.7.11.card",
     );
+    expect(teamProjectDashboardQueryKey(7)).toEqual([
+      "/api/teamprojects?courseId=7",
+      "dashboard",
+    ]);
+    expect(teamProjectDashboardCardStorageKey(7)).toBe(
+      "frontiers.teamProjects.7.dashboardCard",
+    );
+    expect(teamsTabLink(12)).toBe("?tab=teams&team=12");
   });
 
   test("repository names follow GitHub's rules", () => {

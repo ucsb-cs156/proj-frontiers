@@ -242,6 +242,29 @@ describe("CollapsibleCard tests", () => {
       expect(window.localStorage.getItem("test.card")).toBe("false");
     });
 
+    test("onOpenChange is told each time the card is opened or closed", () => {
+      const onOpenChange = vi.fn();
+      render(
+        <CollapsibleCard
+          title="Told"
+          defaultOpen={false}
+          storageKey="test.card"
+          onOpenChange={onOpenChange}
+          testId="told"
+        >
+          Body
+        </CollapsibleCard>,
+      );
+      expect(onOpenChange).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByTestId("told-toggle"));
+      expect(onOpenChange).toHaveBeenLastCalledWith(true);
+
+      fireEvent.click(screen.getByTestId("told-toggle"));
+      expect(onOpenChange).toHaveBeenLastCalledWith(false);
+      expect(onOpenChange).toHaveBeenCalledTimes(2);
+    });
+
     test("a card stored as open starts out open, even when defaultOpen is false", () => {
       window.localStorage.setItem("test.card", "true");
       render(
