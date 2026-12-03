@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = &quot;CourseOptions&quot;)
 @RequestMapping(&quot;/api/course/options&quot;)
 @RestController
-<span class="fc" id="L25">public class CourseOptionsController extends ApiController {</span>
+<span class="fc" id="L26">public class CourseOptionsController extends ApiController {</span>
 
   @Autowired private CourseOptionRepository courseOptionRepository;
 
@@ -39,28 +40,58 @@ import org.springframework.web.bind.annotation.RestController;
   public Map&lt;String, Boolean&gt; getCourseOptions(
       @Parameter(name = &quot;courseId&quot;) @RequestParam Long courseId,
       @Parameter(name = &quot;option&quot;) @RequestParam(required = false) String option) {
-<span class="fc" id="L42">    ensureCourseExists(courseId);</span>
+<span class="fc" id="L43">    ensureCourseExists(courseId);</span>
 
-<span class="fc bfc" id="L44" title="All 4 branches covered.">    if (option != null &amp;&amp; !option.isBlank()) {</span>
-<span class="fc" id="L45">      String normalizedOption = normalizeAndValidateOption(option);</span>
-<span class="fc" id="L46">      boolean enabled =</span>
+<span class="fc bfc" id="L45" title="All 4 branches covered.">    if (option != null &amp;&amp; !option.isBlank()) {</span>
+<span class="fc" id="L46">      String normalizedOption = normalizeAndValidateOption(option);</span>
+<span class="fc" id="L47">      boolean enabled =</span>
           courseOptionRepository
-<span class="fc" id="L48">              .findByCourseIdAndOption(courseId, normalizedOption)</span>
-<span class="fc" id="L49">              .map(CourseOption::getEnabled)</span>
-<span class="fc" id="L50">              .orElse(false);</span>
-<span class="fc" id="L51">      return Map.of(normalizedOption, enabled);</span>
+<span class="fc" id="L49">              .findByCourseIdAndOption(courseId, normalizedOption)</span>
+<span class="fc" id="L50">              .map(CourseOption::getEnabled)</span>
+<span class="fc" id="L51">              .orElse(false);</span>
+<span class="fc" id="L52">      return Map.of(normalizedOption, enabled);</span>
     }
 
-<span class="fc" id="L54">    LinkedHashMap&lt;String, Boolean&gt; options = new LinkedHashMap&lt;&gt;();</span>
-<span class="fc bfc" id="L55" title="All 2 branches covered.">    for (CourseOptions courseOption : CourseOptions.values()) {</span>
-<span class="fc" id="L56">      options.put(courseOption.name(), false);</span>
+<span class="fc" id="L55">    LinkedHashMap&lt;String, Boolean&gt; options = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">    for (CourseOptions courseOption : CourseOptions.values()) {</span>
+<span class="fc" id="L57">      options.put(courseOption.name(), false);</span>
     }
-<span class="fc bfc" id="L58" title="All 2 branches covered.">    for (CourseOption courseOption : courseOptionRepository.findByCourseId(courseId)) {</span>
-<span class="fc bfc" id="L59" title="All 2 branches covered.">      if (options.containsKey(courseOption.getOption())) {</span>
-<span class="fc" id="L60">        options.put(courseOption.getOption(), courseOption.getEnabled());</span>
+<span class="fc bfc" id="L59" title="All 2 branches covered.">    for (CourseOption courseOption : courseOptionRepository.findByCourseId(courseId)) {</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">      if (options.containsKey(courseOption.getOption())) {</span>
+<span class="fc" id="L61">        options.put(courseOption.getOption(), courseOption.getEnabled());</span>
       }
-<span class="fc" id="L62">    }</span>
-<span class="fc" id="L63">    return options;</span>
+<span class="fc" id="L63">    }</span>
+<span class="fc" id="L64">    return options;</span>
+  }
+
+  /**
+   * The options that the students of a course may read, because what their course page shows
+   * depends on them. The other options are only readable by those who can manage the course.
+   */
+<span class="fc" id="L71">  public static final List&lt;CourseOptions&gt; STUDENT_READABLE_OPTIONS =</span>
+<span class="fc" id="L72">      List.of(CourseOptions.TRACK_TEAM_PROJECTS);</span>
+
+  /**
+   * The options in {@link #STUDENT_READABLE_OPTIONS}, readable by any member of the course,
+   * including the students on its roster.
+   */
+  @Operation(summary = &quot;Get the toggleable options of a course that its students may read&quot;)
+  @PreAuthorize(&quot;@CourseSecurity.hasCourseMemberPermissions(#root, #courseId)&quot;)
+  @GetMapping(&quot;/student&quot;)
+  public Map&lt;String, Boolean&gt; getStudentCourseOptions(
+      @Parameter(name = &quot;courseId&quot;) @RequestParam Long courseId) {
+<span class="fc" id="L83">    ensureCourseExists(courseId);</span>
+
+<span class="fc" id="L85">    LinkedHashMap&lt;String, Boolean&gt; options = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">    for (CourseOptions courseOption : STUDENT_READABLE_OPTIONS) {</span>
+<span class="fc" id="L87">      boolean enabled =</span>
+          courseOptionRepository
+<span class="fc" id="L89">              .findByCourseIdAndOption(courseId, courseOption.name())</span>
+<span class="fc" id="L90">              .map(CourseOption::getEnabled)</span>
+<span class="fc" id="L91">              .orElse(false);</span>
+<span class="fc" id="L92">      options.put(courseOption.name(), enabled);</span>
+<span class="fc" id="L93">    }</span>
+<span class="fc" id="L94">    return options;</span>
   }
 
   @Operation(summary = &quot;Set toggleable option for a course&quot;)
@@ -70,32 +101,32 @@ import org.springframework.web.bind.annotation.RestController;
       @Parameter(name = &quot;courseId&quot;) @RequestParam Long courseId,
       @Parameter(name = &quot;option&quot;) @RequestParam String option,
       @Parameter(name = &quot;enabled&quot;) @RequestParam Boolean enabled) {
-<span class="fc" id="L73">    ensureCourseExists(courseId);</span>
+<span class="fc" id="L104">    ensureCourseExists(courseId);</span>
 
-<span class="fc" id="L75">    String normalizedOption = normalizeAndValidateOption(option);</span>
-<span class="fc" id="L76">    CourseOption courseOption =</span>
+<span class="fc" id="L106">    String normalizedOption = normalizeAndValidateOption(option);</span>
+<span class="fc" id="L107">    CourseOption courseOption =</span>
         courseOptionRepository
-<span class="fc" id="L78">            .findByCourseIdAndOption(courseId, normalizedOption)</span>
-<span class="fc" id="L79">            .orElse(CourseOption.builder().courseId(courseId).option(normalizedOption).build());</span>
-<span class="fc" id="L80">    courseOption.setEnabled(enabled);</span>
-<span class="fc" id="L81">    courseOptionRepository.save(courseOption);</span>
+<span class="fc" id="L109">            .findByCourseIdAndOption(courseId, normalizedOption)</span>
+<span class="fc" id="L110">            .orElse(CourseOption.builder().courseId(courseId).option(normalizedOption).build());</span>
+<span class="fc" id="L111">    courseOption.setEnabled(enabled);</span>
+<span class="fc" id="L112">    courseOptionRepository.save(courseOption);</span>
 
-<span class="fc" id="L83">    return Map.of(normalizedOption, enabled);</span>
+<span class="fc" id="L114">    return Map.of(normalizedOption, enabled);</span>
   }
 
   private void ensureCourseExists(Long courseId) {
-<span class="fc" id="L87">    courseRepository</span>
-<span class="fc" id="L88">        .findById(courseId)</span>
-<span class="fc" id="L89">        .orElseThrow(() -&gt; new EntityNotFoundException(Course.class, courseId));</span>
-<span class="fc" id="L90">  }</span>
+<span class="fc" id="L118">    courseRepository</span>
+<span class="fc" id="L119">        .findById(courseId)</span>
+<span class="fc" id="L120">        .orElseThrow(() -&gt; new EntityNotFoundException(Course.class, courseId));</span>
+<span class="fc" id="L121">  }</span>
 
   private String normalizeAndValidateOption(String option) {
-<span class="fc" id="L93">    String normalizedOption = option.strip().toUpperCase();</span>
+<span class="fc" id="L124">    String normalizedOption = option.strip().toUpperCase();</span>
     try {
-<span class="fc" id="L95">      CourseOptions.valueOf(normalizedOption);</span>
-<span class="fc" id="L96">      return normalizedOption;</span>
-<span class="fc" id="L97">    } catch (IllegalArgumentException e) {</span>
-<span class="fc" id="L98">      throw new IllegalArgumentException(&quot;Invalid course option: &quot; + option);</span>
+<span class="fc" id="L126">      CourseOptions.valueOf(normalizedOption);</span>
+<span class="fc" id="L127">      return normalizedOption;</span>
+<span class="fc" id="L128">    } catch (IllegalArgumentException e) {</span>
+<span class="fc" id="L129">      throw new IllegalArgumentException(&quot;Invalid course option: &quot; + option);</span>
     }
   }
 }
