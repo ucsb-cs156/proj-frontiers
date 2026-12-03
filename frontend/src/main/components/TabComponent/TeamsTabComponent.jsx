@@ -23,6 +23,7 @@ export default function TeamsTabComponent({
   currentUser,
   instructorView = true,
   canManageTeams,
+  highlightedTeamId,
 }) {
   const [postTeamModal, setPostTeamModal] = useState(false);
   const [csvModal, setCsvModal] = useState(false);
@@ -393,6 +394,7 @@ export default function TeamsTabComponent({
           testIdPrefix={`${testIdPrefix}-teams-table`}
           instructorView={instructorView}
           canManageTeams={canManageTeams}
+          highlightedTeamId={highlightedTeamId}
         />
       </Row>
     </div>

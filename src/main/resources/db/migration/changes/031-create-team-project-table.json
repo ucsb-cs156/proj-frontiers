@@ -1,0 +1,64 @@
+{ "databaseChangeLog": [
+  {
+    "changeSet": {
+      "id": "031-create-team-project-table",
+      "author": "pconrad",
+      "changes": [
+        {
+          "createTable": {
+            "tableName": "TEAM_PROJECT",
+            "columns": [
+              {
+                "column": {
+                  "name": "ID",
+                  "type": "BIGINT",
+                  "autoIncrement": true,
+                  "constraints": {
+                    "nullable": false,
+                    "primaryKey": true,
+                    "primaryKeyName": "TEAM_PROJECT_PK"
+                  }
+                }
+              },
+              {
+                "column": {
+                  "name": "TEAM_ID",
+                  "type": "BIGINT",
+                  "constraints": {
+                    "nullable": false
+                  }
+                }
+              },
+              {
+                "column": {
+                  "name": "REPO_NAME",
+                  "type": "VARCHAR(255)",
+                  "constraints": {
+                    "nullable": false
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "addUniqueConstraint": {
+            "tableName": "TEAM_PROJECT",
+            "columnNames": "TEAM_ID, REPO_NAME",
+            "constraintName": "UK_TEAM_PROJECT_TEAM_REPO_NAME"
+          }
+        },
+        {
+          "addForeignKeyConstraint": {
+            "baseTableName": "TEAM_PROJECT",
+            "baseColumnNames": "TEAM_ID",
+            "constraintName": "FK_TEAM_PROJECT_TEAM_ID",
+            "referencedTableName": "TEAM",
+            "referencedColumnNames": "ID",
+            "onDelete": "CASCADE"
+          }
+        }
+      ]
+    }
+  }
+]}

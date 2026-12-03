@@ -44,3 +44,29 @@ export function useCourseOptions(courseId, options = {}) {
     options,
   );
 }
+
+export function studentCourseOptionsQueryKey(courseId) {
+  return `/api/course/options/student?courseId=${courseId}`;
+}
+
+/**
+ * Fetch the course options that the students of a course may read (e.g.
+ * { TRACK_TEAM_PROJECTS: true }). Anyone on the course's roster can read
+ * these, as well as its staff and instructor. Errors are not shown, since a
+ * course page simply shows no option-dependent tabs when these cannot be read.
+ *
+ * @param courseId id of the course
+ */
+export function useStudentCourseOptions(courseId) {
+  return useBackend(
+    [studentCourseOptionsQueryKey(courseId)],
+    {
+      // Stryker disable next-line StringLiteral : GET and "" are equivalent
+      method: "GET",
+      url: "/api/course/options/student",
+      params: { courseId },
+    },
+    {},
+    true,
+  );
+}

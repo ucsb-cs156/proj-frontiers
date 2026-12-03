@@ -1,6 +1,9 @@
 package edu.ucsb.cs156.frontiers.security;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import edu.ucsb.cs156.frontiers.config.ApiKeyToken;
@@ -203,6 +206,138 @@ public class CourseSecurityTests {
         roles = {"INSTRUCTOR"})
     public void null_on_null() {
       assertTrue(DummyCourseSecurity.nullTest(1L));
+    }
+  }
+
+  @Nested
+  public class CourseMemberStudentOnRoster {
+    @BeforeEach
+    public void setup() {
+      User user = User.builder().id(1L).email("student@ucsb.edu").build();
+      Course testCourse =
+          Course.builder()
+              .id(1L)
+              .instructorEmail("instructor@ucsb.edu")
+              .courseStaff(List.of())
+              .build();
+      when(currentUserService.getCurrentUser())
+          .thenReturn(
+              CurrentUser.builder()
+                  .user(user)
+                  .roles(Set.of(new SimpleGrantedAuthority("ROLE_USER")))
+                  .build());
+      when(courseRepository.findById(1L)).thenReturn(Optional.of(testCourse));
+      when(rosterStudentRepository.findByCourseIdAndEmail(1L, "student@ucsb.edu"))
+          .thenReturn(
+              Optional.of(
+                  RosterStudent.builder()
+                      .id(5L)
+                      .email("student@ucsb.edu")
+                      .course(testCourse)
+                      .build()));
+    }
+
+    @Test
+    @WithMockUser(
+        setupBefore = TestExecutionEvent.TEST_EXECUTION,
+        roles = {"USER"})
+    public void student_on_roster_is_a_member() {
+      assertTrue(DummyCourseSecurity.memberTest(1L));
+    }
+
+    @Test
+    @WithMockUser(
+        setupBefore = TestExecutionEvent.TEST_EXECUTION,
+        roles = {"USER"})
+    public void student_is_not_a_manager() {
+      assertThrows(AccessDeniedException.class, () -> DummyCourseSecurity.loadCourse(1L));
+    }
+  }
+
+  @Nested
+  public class CourseMemberNotOnRoster {
+    @BeforeEach
+    public void setup() {
+      User user = User.builder().id(1L).email("stranger@ucsb.edu").build();
+      Course testCourse =
+          Course.builder()
+              .id(1L)
+              .instructorEmail("instructor@ucsb.edu")
+              .courseStaff(List.of())
+              .build();
+      when(currentUserService.getCurrentUser())
+          .thenReturn(
+              CurrentUser.builder()
+                  .user(user)
+                  .roles(Set.of(new SimpleGrantedAuthority("ROLE_USER")))
+                  .build());
+      when(courseRepository.findById(1L)).thenReturn(Optional.of(testCourse));
+      when(rosterStudentRepository.findByCourseIdAndEmail(1L, "stranger@ucsb.edu"))
+          .thenReturn(Optional.empty());
+    }
+
+    @Test
+    @WithMockUser(
+        setupBefore = TestExecutionEvent.TEST_EXECUTION,
+        roles = {"USER"})
+    public void user_not_on_roster_is_not_a_member() {
+      assertThrows(AccessDeniedException.class, () -> DummyCourseSecurity.memberTest(1L));
+    }
+  }
+
+  @Nested
+  public class CourseMemberStaff {
+    @BeforeEach
+    public void setup() {
+      User user = User.builder().id(1L).email("coursestaff@ucsb.edu").build();
+      CourseStaff courseStaff =
+          CourseStaff.builder().id(1L).user(user).email("coursestaff@ucsb.edu").build();
+      Course testCourse =
+          Course.builder()
+              .id(1L)
+              .instructorEmail("instructor@ucsb.edu")
+              .courseStaff(List.of(courseStaff))
+              .build();
+      when(currentUserService.getCurrentUser())
+          .thenReturn(
+              CurrentUser.builder()
+                  .user(user)
+                  .roles(Set.of(new SimpleGrantedAuthority("ROLE_USER")))
+                  .build());
+      when(courseRepository.findById(1L)).thenReturn(Optional.of(testCourse));
+    }
+
+    @Test
+    @WithMockUser(
+        setupBefore = TestExecutionEvent.TEST_EXECUTION,
+        roles = {"USER"})
+    public void staff_not_on_roster_is_a_member() {
+      assertTrue(DummyCourseSecurity.memberTest(1L));
+      verify(rosterStudentRepository, never()).findByCourseIdAndEmail(any(), any());
+    }
+  }
+
+  @Nested
+  public class CourseMemberCourseNotFound {
+    @BeforeEach
+    public void setup() {
+      User user = User.builder().id(1L).email("someone@ucsb.edu").build();
+      when(currentUserService.getCurrentUser())
+          .thenReturn(
+              CurrentUser.builder()
+                  .user(user)
+                  .roles(Set.of(new SimpleGrantedAuthority("ROLE_USER")))
+                  .build());
+      when(courseRepository.findById(1L)).thenReturn(Optional.empty());
+    }
+
+    @Test
+    @WithMockUser(
+        setupBefore = TestExecutionEvent.TEST_EXECUTION,
+        roles = {"USER"})
+    public void missing_course_is_left_to_the_method() {
+      assertTrue(DummyCourseSecurity.memberTest(1L));
+      verify(rosterStudentRepository, never()).findByCourseIdAndEmail(any(), any());
     }
   }
 

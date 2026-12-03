@@ -1,0 +1,73 @@
+{ "databaseChangeLog": [
+  {
+    "changeSet": {
+      "id": "032-create-cached-repo-table",
+      "author": "pconrad",
+      "changes": [
+        {
+          "createTable": {
+            "tableName": "CACHED_REPO",
+            "columns": [
+              {
+                "column": {
+                  "name": "ID",
+                  "type": "BIGINT",
+                  "autoIncrement": true,
+                  "constraints": {
+                    "nullable": false,
+                    "primaryKey": true,
+                    "primaryKeyName": "CACHED_REPO_PK"
+                  }
+                }
+              },
+              {
+                "column": {
+                  "name": "COURSE_ID",
+                  "type": "BIGINT",
+                  "constraints": {
+                    "nullable": false
+                  }
+                }
+              },
+              {
+                "column": {
+                  "name": "GITHUB_REPO_ID",
+                  "type": "BIGINT",
+                  "constraints": {
+                    "nullable": false
+                  }
+                }
+              },
+              {
+                "column": {
+                  "name": "REPO_NAME",
+                  "type": "VARCHAR(255)",
+                  "constraints": {
+                    "nullable": false
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "addUniqueConstraint": {
+            "tableName": "CACHED_REPO",
+            "columnNames": "COURSE_ID, GITHUB_REPO_ID",
+            "constraintName": "UK_CACHED_REPO_COURSE_GITHUB_REPO_ID"
+          }
+        },
+        {
+          "addForeignKeyConstraint": {
+            "baseTableName": "CACHED_REPO",
+            "baseColumnNames": "COURSE_ID",
+            "constraintName": "FK_CACHED_REPO_COURSE_ID",
+            "referencedTableName": "COURSE",
+            "referencedColumnNames": "ID",
+            "onDelete": "CASCADE"
+          }
+        }
+      ]
+    }
+  }
+]}

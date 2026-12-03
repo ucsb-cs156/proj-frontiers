@@ -60,6 +60,14 @@ public class DummyCourseSecurity {
     }
   }
 
+  @PreAuthorize("@CourseSecurity.hasCourseMemberPermissions(#root, #courseId)")
+  public boolean memberTest(Long courseId) {
+    /*
+    This method simply exists to add the preauthorization annotation so that the method can be tested directly.
+     */
+    return true;
+  }
+
   @PreAuthorize("@CourseSecurity.hasRosterStudentManagementPermissions(#root, #id)")
   public RosterStudent loadRosterStudent(Long id) {
     return rosterStudentRepository
