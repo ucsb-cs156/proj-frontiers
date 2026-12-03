@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RepoCacheController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">frontiers</a> &gt; <a href="index.source.html" class="el_package">edu.ucsb.cs156.frontiers.controllers</a> &gt; <span class="el_source">RepoCacheController.java</span></div><h1>RepoCacheController.java</h1><pre class="source lang-java linenums">package edu.ucsb.cs156.frontiers.controllers;
+
+import edu.ucsb.cs156.frontiers.entities.CachedRepo;
+import edu.ucsb.cs156.frontiers.entities.Course;
+import edu.ucsb.cs156.frontiers.errors.EntityNotFoundException;
+import edu.ucsb.cs156.frontiers.errors.NoLinkedOrganizationException;
+import edu.ucsb.cs156.frontiers.jobs.RefreshRepoCacheJob;
+import edu.ucsb.cs156.frontiers.repositories.CachedRepoRepository;
+import edu.ucsb.cs156.frontiers.repositories.CourseRepository;
+import edu.ucsb.cs156.frontiers.services.TeamProjectGithubService;
+import edu.ucsb.cs156.jobs.entities.Job;
+import edu.ucsb.cs156.jobs.services.JobService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * The repo cache of a course: the repositories of its GitHub organization, kept in the database so
+ * that they can be looked up by name quickly (see {@link CachedRepo}). The course staff can refresh
+ * it, by launching {@link RefreshRepoCacheJob}, and search it.
+ */
+@Tag(name = &quot;Repo Cache&quot;)
+@RequestMapping(&quot;/api/repocache&quot;)
+@RestController
+<span class="fc" id="L35">public class RepoCacheController extends ApiController {</span>
+
+  /** The most repositories that a search gives. */
+  public static final int MAX_RESULTS = 20;
+
+  @Autowired private CourseRepository courseRepository;
+
+  @Autowired private CachedRepoRepository cachedRepoRepository;
+
+  @Autowired private TeamProjectGithubService teamProjectGithubService;
+
+  @Autowired private JobService jobService;
+
+  /**
+   * A cached repository.
+   *
+   * @param githubRepoId the repository's id on GitHub
+   * @param repoName the repository's name, without the organization
+   */
+<span class="fc" id="L54">  public record CachedRepoRow(Long githubRepoId, String repoName) {}</span>
+
+  /**
+   * Launches a job that refreshes the repo cache of a course from GitHub.
+   *
+   * @param courseId the id of the course
+   * @return the job
+   */
+  @Operation(
+      summary = &quot;Refresh the repo cache of a course&quot;,
+      description =
+          &quot;Launches a job that lists the repositories of the course's GitHub organization and&quot;
+              + &quot; updates the cache to match. A course with no linked organization is a 400.&quot;)
+  @PreAuthorize(&quot;@CourseSecurity.hasManagePermissions(#root, #courseId)&quot;)
+  @PostMapping(&quot;/refresh&quot;)
+  public Job refreshRepoCache(@Parameter(name = &quot;courseId&quot;) @RequestParam Long courseId) {
+<span class="fc" id="L70">    Course course = ensureCourseExists(courseId);</span>
+<span class="fc bfc" id="L71" title="All 4 branches covered.">    if (course.getOrgName() == null || course.getInstallationId() == null) {</span>
+<span class="fc" id="L72">      throw new NoLinkedOrganizationException(course.getCourseName());</span>
+    }
+    RefreshRepoCacheJob job =
+<span class="fc" id="L75">        RefreshRepoCacheJob.builder()</span>
+<span class="fc" id="L76">            .courseId(courseId)</span>
+<span class="fc" id="L77">            .courseRepository(courseRepository)</span>
+<span class="fc" id="L78">            .cachedRepoRepository(cachedRepoRepository)</span>
+<span class="fc" id="L79">            .teamProjectGithubService(teamProjectGithubService)</span>
+<span class="fc" id="L80">            .build();</span>
+<span class="fc" id="L81">    return jobService.runAsJob(job);</span>
+  }
+
+  /**
+   * Searches the repo cache of a course by name, ignoring case.
+   *
+   * @param courseId the id of the course
+   * @param query what to look for in the names; spaces around it are ignored
+   * @return up to {@link #MAX_RESULTS} repositories: those whose names start with the query, sorted
+   *     by name, then those whose names contain it elsewhere, sorted by name; none for a blank
+   *     query
+   */
+  @Operation(
+      summary = &quot;Search the repo cache of a course by name&quot;,
+      description =
+          &quot;Repositories whose names start with the query come first, then those whose names&quot;
+              + &quot; contain it; at most 20, ignoring case.&quot;)
+  @PreAuthorize(&quot;@CourseSecurity.hasManagePermissions(#root, #courseId)&quot;)
+  @GetMapping(&quot;/search&quot;)
+  public List&lt;CachedRepoRow&gt; searchRepoCache(
+      @Parameter(name = &quot;courseId&quot;) @RequestParam Long courseId,
+      @Parameter(name = &quot;query&quot;) @RequestParam String query) {
+<span class="fc" id="L103">    ensureCourseExists(courseId);</span>
+<span class="fc" id="L104">    String text = query.strip();</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">    if (text.isEmpty()) {</span>
+<span class="fc" id="L106">      return List.of();</span>
+    }
+    // by GitHub id, so that a repository found by both searches is listed once, where it starts
+<span class="fc" id="L109">    Map&lt;Long, CachedRepo&gt; found = new LinkedHashMap&lt;&gt;();</span>
+    for (CachedRepo repo :
+<span class="fc bfc" id="L111" title="All 2 branches covered.">        cachedRepoRepository.findTop20ByCourseIdAndRepoNameStartingWithIgnoreCaseOrderByRepoNameAsc(</span>
+            courseId, text)) {
+<span class="fc" id="L113">      found.put(repo.getGithubRepoId(), repo);</span>
+<span class="fc" id="L114">    }</span>
+    for (CachedRepo repo :
+<span class="fc bfc" id="L116" title="All 2 branches covered.">        cachedRepoRepository.findTop20ByCourseIdAndRepoNameContainingIgnoreCaseOrderByRepoNameAsc(</span>
+            courseId, text)) {
+<span class="fc" id="L118">      found.putIfAbsent(repo.getGithubRepoId(), repo);</span>
+<span class="fc" id="L119">    }</span>
+<span class="fc" id="L120">    return found.values().stream()</span>
+<span class="fc" id="L121">        .limit(MAX_RESULTS)</span>
+<span class="fc" id="L122">        .map(repo -&gt; new CachedRepoRow(repo.getGithubRepoId(), repo.getRepoName()))</span>
+<span class="fc" id="L123">        .toList();</span>
+  }
+
+  private Course ensureCourseExists(Long courseId) {
+<span class="fc" id="L127">    return courseRepository</span>
+<span class="fc" id="L128">        .findById(courseId)</span>
+<span class="fc" id="L129">        .orElseThrow(() -&gt; new EntityNotFoundException(Course.class, courseId));</span>
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

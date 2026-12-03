@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RefreshRepoCacheJob.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">frontiers</a> &gt; <a href="index.source.html" class="el_package">edu.ucsb.cs156.frontiers.jobs</a> &gt; <span class="el_source">RefreshRepoCacheJob.java</span></div><h1>RefreshRepoCacheJob.java</h1><pre class="source lang-java linenums">package edu.ucsb.cs156.frontiers.jobs;
+
+import edu.ucsb.cs156.frontiers.entities.CachedRepo;
+import edu.ucsb.cs156.frontiers.entities.Course;
+import edu.ucsb.cs156.frontiers.repositories.CachedRepoRepository;
+import edu.ucsb.cs156.frontiers.repositories.CourseRepository;
+import edu.ucsb.cs156.frontiers.services.TeamProjectGithubService;
+import edu.ucsb.cs156.frontiers.services.TeamProjectGithubService.OrgRepo;
+import edu.ucsb.cs156.jobs.services.JobContext;
+import edu.ucsb.cs156.jobs.services.JobContextConsumer;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import lombok.Builder;
+
+/**
+ * Refreshes the repo cache of a course: the {@link CachedRepo} rows become the repositories that
+ * GitHub lists for the course's organization. Repositories are matched by their GitHub id, so a
+ * renamed repository keeps its row; the cache is updated in place rather than emptied first, so
+ * that it can still be searched while the job runs.
+ */
+@Builder
+public class RefreshRepoCacheJob implements JobContextConsumer {
+  Long courseId;
+  CourseRepository courseRepository;
+  CachedRepoRepository cachedRepoRepository;
+  TeamProjectGithubService teamProjectGithubService;
+
+  @Override
+  public String getScopeType() {
+<span class="fc" id="L33">    return &quot;course&quot;;</span>
+  }
+
+  @Override
+  public Long getScopeId() {
+<span class="fc" id="L38">    return courseId;</span>
+  }
+
+  @Override
+  public void accept(JobContext ctx) throws Exception {
+<span class="fc" id="L43">    ctx.log(&quot;Refreshing the repo cache of course ID: %d&quot;.formatted(courseId));</span>
+<span class="fc" id="L44">    Optional&lt;Course&gt; courseOpt = courseRepository.findById(courseId);</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">    if (courseOpt.isEmpty()) {</span>
+<span class="fc" id="L46">      ctx.log(&quot;ERROR: Course with ID %d not found&quot;.formatted(courseId));</span>
+<span class="fc" id="L47">      return;</span>
+    }
+<span class="fc" id="L49">    Course course = courseOpt.get();</span>
+
+    // a course with no organization, or a GitHub error, fails the job
+<span class="fc" id="L52">    List&lt;OrgRepo&gt; repos = teamProjectGithubService.listOrgRepos(course);</span>
+<span class="fc" id="L53">    ctx.log(&quot;GitHub lists %d repositories in %s&quot;.formatted(repos.size(), course.getOrgName()));</span>
+
+<span class="fc" id="L55">    Map&lt;Long, CachedRepo&gt; cached = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">    for (CachedRepo repo : cachedRepoRepository.findByCourseId(courseId)) {</span>
+<span class="fc" id="L57">      cached.put(repo.getGithubRepoId(), repo);</span>
+<span class="fc" id="L58">    }</span>
+<span class="fc" id="L59">    List&lt;CachedRepo&gt; changed = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L60">    int added = 0;</span>
+<span class="fc" id="L61">    int renamed = 0;</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">    for (OrgRepo repo : repos) {</span>
+      // what is left in cached afterwards is no longer on GitHub
+<span class="fc" id="L64">      CachedRepo cachedRepo = cached.remove(repo.id());</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">      if (cachedRepo == null) {</span>
+<span class="fc" id="L66">        changed.add(</span>
+<span class="fc" id="L67">            CachedRepo.builder()</span>
+<span class="fc" id="L68">                .course(course)</span>
+<span class="fc" id="L69">                .githubRepoId(repo.id())</span>
+<span class="fc" id="L70">                .repoName(repo.name())</span>
+<span class="fc" id="L71">                .build());</span>
+<span class="fc" id="L72">        added++;</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">      } else if (!cachedRepo.getRepoName().equals(repo.name())) {</span>
+<span class="fc" id="L74">        cachedRepo.setRepoName(repo.name());</span>
+<span class="fc" id="L75">        changed.add(cachedRepo);</span>
+<span class="fc" id="L76">        renamed++;</span>
+      }
+<span class="fc" id="L78">    }</span>
+<span class="fc" id="L79">    cachedRepoRepository.saveAll(changed);</span>
+<span class="fc" id="L80">    cachedRepoRepository.deleteAll(cached.values());</span>
+<span class="fc" id="L81">    ctx.log(</span>
+<span class="fc" id="L82">        &quot;Done: %d added, %d renamed, %d removed&quot;.formatted(added, renamed, cached.values().size()));</span>
+<span class="fc" id="L83">  }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>
