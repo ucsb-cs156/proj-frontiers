@@ -86,6 +86,66 @@ describe("TeamsTable tests", () => {
       expect(header).toBeInTheDocument();
     });
   });
+  test.each([true, false])(
+    "open all and close all preserve individual toggles with instructorView=%s",
+    (instructorView) => {
+      axiosMock.onGet("/api/rosterstudents/course/12").reply(200, []);
+      axiosMock.onGet("/api/coursestaff/course?courseId=12").reply(200, []);
+      const teams = [...teamsFixtures.teams, teamsFixtures.staffTeam];
+
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter>
+            <TeamsTable
+              teams={teams}
+              currentUser={currentUserFixtures.instructorUser}
+              courseId="12"
+              instructorView={instructorView}
+            />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+
+      const headers = teams.map((team) =>
+        screen.getByTestId(`TeamsTable-${team.id}-name`).closest("button"),
+      );
+      headers.forEach((header) =>
+        expect(header).toHaveAttribute(
+          "aria-expanded",
+          String(!instructorView),
+        ),
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Open all" }));
+      headers.forEach((header) =>
+        expect(header).toHaveAttribute("aria-expanded", "true"),
+      );
+
+      fireEvent.click(headers[0]);
+      expect(headers[0]).toHaveAttribute("aria-expanded", "false");
+      expect(headers[1]).toHaveAttribute("aria-expanded", "true");
+      fireEvent.click(screen.getByRole("button", { name: "Open all" }));
+      expect(headers[0]).toHaveAttribute("aria-expanded", "true");
+
+      fireEvent.click(screen.getByRole("button", { name: "Close all" }));
+      headers.forEach((header) =>
+        expect(header).toHaveAttribute("aria-expanded", "false"),
+      );
+
+      fireEvent.click(headers[0]);
+      expect(headers[0]).toHaveAttribute("aria-expanded", "true");
+      expect(headers[1]).toHaveAttribute("aria-expanded", "false");
+      fireEvent.click(headers[1]);
+      expect(headers[0]).toHaveAttribute("aria-expanded", "true");
+      expect(headers[1]).toHaveAttribute("aria-expanded", "true");
+
+      fireEvent.click(screen.getByRole("button", { name: "Close all" }));
+      headers.forEach((header) =>
+        expect(header).toHaveAttribute("aria-expanded", "false"),
+      );
+    },
+  );
+
   test("nothing renders when teams are empty", () => {
     // arrange
     const currentUser = currentUserFixtures.adminUser;
@@ -103,6 +163,12 @@ describe("TeamsTable tests", () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
+    expect(
+      screen.queryByRole("button", { name: "Open all" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Close all" }),
+    ).not.toBeInTheDocument();
     // assert
     expectedHeaders.forEach((headerText) => {
       expect(
@@ -677,6 +743,10 @@ describe("TeamsTable tests", () => {
         </QueryClientProvider>,
       );
 
+      expect(
+        queryClient.getQueryData(["/api/coursestaff/course?courseId=12"]),
+      ).toStrictEqual([]);
+
       // heading: the staff team is labelled, the regular team is not
       expect(screen.getByTestId(`${testId}-7-name`)).toHaveTextContent(
         "Staff (Staff Team)",
@@ -709,6 +779,9 @@ describe("TeamsTable tests", () => {
           (req) => req.url === "/api/coursestaff/course?courseId=12",
         ),
       ).toBe(true);
+      expect(
+        queryClient.getQueryData(["/api/coursestaff/course?courseId=12"]),
+      ).toStrictEqual(courseStaffFixtures.staffWithEachStatus);
       staffColumns.forEach((col) =>
         expect(
           screen.getByTestId(`${testId}-7-members-table-header-${col}`),
@@ -951,6 +1024,27 @@ describe("TeamsTable tests", () => {
       expect(headerOf(3)).toHaveAttribute("aria-expanded", "false");
       expect(headerOf(4)).toHaveAttribute("aria-expanded", "false");
       expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    test("is opened again each time it is newly highlighted, leaving the other open teams open", () => {
+      const { rerender } = render(renderTable(teamsFixtures.teams, "4"));
+      expect(headerOf(4)).toHaveAttribute("aria-expanded", "true");
+
+      fireEvent.click(headerOf(4));
+      fireEvent.click(headerOf(3));
+      expect(headerOf(3)).toHaveAttribute("aria-expanded", "true");
+      expect(headerOf(4)).toHaveAttribute("aria-expanded", "false");
+
+      // e.g. going to another tab (which drops ?team= from the URL) ...
+      rerender(renderTable(teamsFixtures.teams, null));
+      expect(headerOf(3)).toHaveAttribute("aria-expanded", "true");
+      expect(headerOf(4)).toHaveAttribute("aria-expanded", "false");
+
+      // ... and then clicking team 4 on the Team Project Dashboard again
+      rerender(renderTable(teamsFixtures.teams, "4"));
+      expect(headerOf(3)).toHaveAttribute("aria-expanded", "true");
+      expect(headerOf(4)).toHaveAttribute("aria-expanded", "true");
+      expect(scrollIntoView).toHaveBeenCalledTimes(2);
     });
   });
 });

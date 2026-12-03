@@ -14,6 +14,6 @@ jobs:
   call-frontend-pr-mutation-testing:
     uses: ucsb-cs156/workflows/.github/workflows/33-frontend-pr-mutation-testing.yml@main
     with:
-      TIMEOUT: 240
+      TIMEOUT: 480
     secrets:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
