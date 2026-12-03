@@ -553,6 +553,48 @@ ExampleCourseWithEduDoraTab.parameters = {
   },
 };
 
+export const ExampleCourseWithCatmeTab = Template.bind({});
+ExampleCourseWithCatmeTab.args = {
+  suppressMemoryRouter: true,
+};
+ExampleCourseWithCatmeTab.parameters = {
+  msw: {
+    handlers: [
+      ...basicHandlers,
+      http.get("/api/rosterStudents/course/7", () => {
+        return HttpResponse.json(rosterStudents, {
+          status: 200,
+        });
+      }),
+      http.get("/api/coursestaff/course", () => {
+        return HttpResponse.json([], { status: 200 });
+      }),
+      http.get("/api/jobs/course", () => {
+        return HttpResponse.json([], { status: 200 });
+      }),
+      http.get("/api/course/options", () => {
+        return HttpResponse.json(
+          {
+            ENABLE_CANVAS: false,
+            TRANSLATE_SECTIONS: false,
+            DOKKU_MANAGER: false,
+            ENABLE_API_KEYS: false,
+            ENABLE_EDUDORA: false,
+            ENABLE_CATME: true,
+          },
+          { status: 200 },
+        );
+      }),
+      http.get("/api/csv/catme", () => {
+        return new HttpResponse("first,last,email,id,section,team\n", {
+          status: 200,
+          headers: { "Content-Type": "text/csv" },
+        });
+      }),
+    ],
+  },
+};
+
 export const ExampleCourseWithTeamProjectsTab = Template.bind({});
 ExampleCourseWithTeamProjectsTab.args = {
   suppressMemoryRouter: true,

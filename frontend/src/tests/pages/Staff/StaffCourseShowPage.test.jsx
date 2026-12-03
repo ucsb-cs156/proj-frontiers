@@ -262,6 +262,7 @@ describe("StaffCourseShowPage tests", () => {
         "Staff",
         "Teams",
         "Team Projects",
+        "Emails",
         "Assignments",
         "New Assignments",
         "Jobs",

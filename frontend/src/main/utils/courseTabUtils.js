@@ -9,6 +9,7 @@ export const COURSE_TABS = [
   "staff",
   "teams",
   "team-projects",
+  "emails",
   "sections",
   "assignments",
   "new-assignments",
@@ -18,6 +19,7 @@ export const COURSE_TABS = [
   "slack",
   "api-keys",
   "edudora",
+  "catme",
   "settings",
 ];
 

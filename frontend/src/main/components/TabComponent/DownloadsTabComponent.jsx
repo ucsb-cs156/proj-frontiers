@@ -1,15 +1,13 @@
-import React from "react";
 import CourseDownloadsForm from "../Courses/CourseDownloadsForm";
-import { toast } from "react-toastify";
+import { downloadCsv } from "main/utils/downloadUtils";
 
 export default function DownloadsTabComponent({ courseId, testIdPrefix }) {
-  const onSuccessDownloadTriggered = () => {
-    toast("Download successfully initiated.");
-  };
-
   const handleSubmit = () => {
-    console.log(`Frontend form submit action captured for course: ${courseId}`);
-    onSuccessDownloadTriggered();
+    downloadCsv({
+      url: "/api/csv/formattedteams",
+      params: { courseId },
+      filename: `formatted_teams_${courseId}.csv`,
+    });
   };
 
   return (

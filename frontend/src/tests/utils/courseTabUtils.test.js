@@ -23,6 +23,7 @@ describe("courseTabUtils tests", () => {
       "staff",
       "teams",
       "team-projects",
+      "emails",
       "sections",
       "assignments",
       "new-assignments",
@@ -32,6 +33,7 @@ describe("courseTabUtils tests", () => {
       "slack",
       "api-keys",
       "edudora",
+      "catme",
       "settings",
     ]);
     expect(DEFAULT_COURSE_TAB).toBe("assignments");
