@@ -103,6 +103,30 @@ public class CourseSecurity {
   }
 
   /**
+   * Use this for operations that any member of the course can do: a student on its roster, as well
+   * as its staff, its instructor and admins. A student is on the roster when there is a roster
+   * student with their email in the course, which is also how the list of a student's courses is
+   * worked out.
+   *
+   * @param operations
+   * @param courseId
+   * @return true if the user is a member of the course, false otherwise.
+   */
+  @PreAuthorize("hasRole('ROLE_USER')")
+  public Boolean hasCourseMemberPermissions(
+      MethodSecurityExpressionOperations operations, Long courseId) {
+    Optional<Course> course = courseRepository.findById(courseId);
+    if (course.isEmpty()) {
+      return true;
+    }
+    if (baseHasManagePermissions(operations, course.get())) {
+      return true;
+    }
+    String email = currentUserService.getCurrentUser().getUser().getEmail();
+    return rosterStudentRepository.findByCourseIdAndEmail(courseId, email).isPresent();
+  }
+
+  /**
    * This method checks if the current user has management permissions for the course associated
    * with the given rosterStudent. This allows us to create endpoints that just take a roster
    * student id, not a course id, and still check permissions. This one works for both staff and

@@ -118,6 +118,13 @@ export default function StaffTabComponent({
     staffPostMutation.mutate(staff);
   };
 
+  // Reset the error when the dialog closes (rather than when it opens) so that
+  // the initial state value is what the user sees the first time it opens.
+  const closePostModal = () => {
+    setPostError("");
+    showPostModal(false);
+  };
+
   const handleCsvSubmit = (formData) => {
     setCsvError(null);
     setCsvResult(null);
@@ -136,7 +143,7 @@ export default function StaffTabComponent({
     <div data-testid={`${testIdPrefix}-StaffTabComponent`}>
       <Modal
         show={postModal}
-        onHide={() => showPostModal(false)}
+        onHide={closePostModal}
         centered={true}
         data-testid={`${testIdPrefix}-post-modal`}
       >
@@ -206,10 +213,7 @@ export default function StaffTabComponent({
           </Col>
           <Col>
             <Button
-              onClick={() => {
-                setPostError("");
-                showPostModal(true);
-              }}
+              onClick={() => showPostModal(true)}
               data-testid={`${testIdPrefix}-post-button`}
               className="w-100"
             >

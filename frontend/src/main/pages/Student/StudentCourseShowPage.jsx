@@ -7,6 +7,8 @@ import { useCurrentUser } from "main/utils/currentUser";
 
 import { Tab, Tabs } from "react-bootstrap";
 import TeamsTabComponent from "main/components/TabComponent/TeamsTabComponent";
+import StudentTeamProjectsTabComponent from "main/components/TabComponent/StudentTeamProjectsTabComponent";
+import { useStudentCourseOptions } from "main/utils/courseOptionsUtils";
 
 export default function StudentCourseShowPage() {
   const currentUser = useCurrentUser();
@@ -19,6 +21,11 @@ export default function StudentCourseShowPage() {
     null,
     true,
   );
+
+  // The Team Projects tab is only shown when the TRACK_TEAM_PROJECTS course
+  // option is enabled; students can read that option, though not the others.
+  const { data: courseOptions } = useStudentCourseOptions(courseId);
+  const showTeamProjectsTab = courseOptions.TRACK_TEAM_PROJECTS === true;
 
   const testId = "StudentCourseShowPage";
   return (
@@ -46,6 +53,18 @@ export default function StudentCourseShowPage() {
             instructorView={false}
           />
         </Tab>
+        {showTeamProjectsTab && (
+          <Tab
+            eventKey={"team-projects"}
+            title={"Team Projects"}
+            className="pt-2"
+          >
+            <StudentTeamProjectsTabComponent
+              courseId={courseId}
+              testIdPrefix={testId}
+            />
+          </Tab>
+        )}
       </Tabs>
     </BasicLayout>
   );

@@ -35,3 +35,10 @@ Closed.args = {
   title: "Set Dokku Hosts",
   defaultOpen: false,
 };
+
+export const RemembersWhetherOpen = Template.bind({});
+RemembersWhetherOpen.args = {
+  title: "Opens or closes as it was left, after a reload",
+  defaultOpen: false,
+  storageKey: "storybook.CollapsibleCard.RemembersWhetherOpen",
+};

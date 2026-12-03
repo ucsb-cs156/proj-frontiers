@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Accordion, Button } from "react-bootstrap";
 
 import { useBackendMutation } from "main/utils/useBackend";
@@ -19,6 +19,7 @@ export default function TeamsTable({
   testIdPrefix = "TeamsTable",
   instructorView = true,
   canManageTeams,
+  highlightedTeamId,
 }) {
   const [postMemberModal, setPostMemberModal] = useState(false);
   const [selectedTeam, setSelectedTeam] = useState(null);
@@ -29,6 +30,37 @@ export default function TeamsTable({
     (instructorView && hasRole(currentUser, "ROLE_INSTRUCTOR"));
   const defaultOpenTeamKeys = teams.map((_team, index) => `${index}`);
   const openTeamKeys = selectedTeamKeys ?? defaultOpenTeamKeys;
+
+  // highlightedTeamId (a string, as it comes from the URL) is a team to open,
+  // scroll to, focus and highlight, e.g. after clicking it on the Team Project
+  // Dashboard. The teams may still be loading, so this happens once it is
+  // among them. Each time a team is newly highlighted, it becomes the only
+  // open team, so that it stands out; after that, teams open and close as
+  // usual (and Expand All opens them all again).
+  const highlightedIndex = teams.findIndex(
+    (team) => String(team.id) === highlightedTeamId,
+  );
+  const highlightFound = highlightedIndex >= 0;
+  const highlightToOpen = highlightFound ? highlightedTeamId : undefined;
+  const [openedHighlight, setOpenedHighlight] = useState();
+  if (highlightToOpen !== openedHighlight) {
+    setOpenedHighlight(highlightToOpen);
+    if (highlightFound) {
+      setSelectedTeamKeys([String(highlightedIndex)]);
+    }
+  }
+  const highlightedItem = useRef(null);
+  useEffect(() => {
+    if (highlightFound) {
+      highlightedItem.current.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+      highlightedItem.current
+        .querySelector(".accordion-button")
+        .focus({ preventScroll: true });
+    }
+  }, [highlightFound, highlightedTeamId]);
 
   const { data: rosterStudents } = useBackend(
     [`/api/rosterstudents/course/${courseId}`],
@@ -320,7 +352,17 @@ export default function TeamsTable({
         data-testid={`${testIdPrefix}-accordion`}
       >
         {teams.map((team, index) => (
-          <Accordion.Item eventKey={index.toString()} key={team.id}>
+          <Accordion.Item
+            eventKey={index.toString()}
+            key={team.id}
+            ref={index === highlightedIndex ? highlightedItem : undefined}
+            className={
+              index === highlightedIndex
+                ? "border border-3 border-warning"
+                : undefined
+            }
+            data-testid={`${testIdPrefix}-${team.id}-item`}
+          >
             <Accordion.Header>
               <span className="d-flex align-items-center justify-content-between w-100">
                 <h3 data-testid={`${testIdPrefix}-${team.id}-name`}>
