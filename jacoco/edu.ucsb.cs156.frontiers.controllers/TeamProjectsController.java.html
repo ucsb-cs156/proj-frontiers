@@ -70,13 +70,14 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
  * asked each time.
  *
  * &lt;p&gt;All of this is for the course staff, except {@code GET /student}, with which a student sees
- * the projects of their own teams. {@code GET /dashboard} adds statistics from GitHub to each
- * project, for the Team Project Dashboard.
+ * the projects of their own teams, and {@code GET /student/dashboard}, with which a student sees
+ * the statistics of one of their own teams' projects. {@code GET /dashboard} adds statistics from
+ * GitHub to each project, for the Team Project Dashboard.
  */
 @Tag(name = &quot;Team Projects&quot;)
 @RequestMapping(&quot;/api/teamprojects&quot;)
 @RestController
-<span class="fc" id="L79">public class TeamProjectsController extends ApiController {</span>
+<span class="fc" id="L80">public class TeamProjectsController extends ApiController {</span>
 
   /** The header line of the CSV file, for both upload and download. */
   public static final String CSV_HEADERS = &quot;team,repo&quot;;
@@ -85,7 +86,7 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
    * A GitHub repository name: 1 to 100 letters, digits, hyphens, underscores and periods. GitHub
    * also refuses the names {@code .} and {@code ..}.
    */
-<span class="fc" id="L88">  static final Pattern REPO_NAME_PATTERN = Pattern.compile(&quot;^[A-Za-z0-9._-]{1,100}$&quot;);</span>
+<span class="fc" id="L89">  static final Pattern REPO_NAME_PATTERN = Pattern.compile(&quot;^[A-Za-z0-9._-]{1,100}$&quot;);</span>
 
   /** What a valid repository name looks like, for error messages. */
   static final String REPO_NAME_RULES =
@@ -115,7 +116,7 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
    * @param repoName the name of the repository
    * @param repoUrl the address of the repository on GitHub
    */
-<span class="fc" id="L118">  public record TeamProjectRow(</span>
+<span class="fc" id="L119">  public record TeamProjectRow(</span>
       Long id, Long teamId, String teamName, String repoName, String repoUrl) {
     /**
      * Converts a team project to a row.
@@ -125,12 +126,12 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
      * @return the row for it
      */
     public static TeamProjectRow from(TeamProject project, Course course) {
-<span class="fc" id="L128">      return new TeamProjectRow(</span>
-<span class="fc" id="L129">          project.getId(),</span>
-<span class="fc" id="L130">          project.getTeam().getId(),</span>
-<span class="fc" id="L131">          project.getTeam().getName(),</span>
-<span class="fc" id="L132">          project.getRepoName(),</span>
-<span class="fc" id="L133">          TeamProjectsController.repoUrl(course, project.getRepoName()));</span>
+<span class="fc" id="L129">      return new TeamProjectRow(</span>
+<span class="fc" id="L130">          project.getId(),</span>
+<span class="fc" id="L131">          project.getTeam().getId(),</span>
+<span class="fc" id="L132">          project.getTeam().getName(),</span>
+<span class="fc" id="L133">          project.getRepoName(),</span>
+<span class="fc" id="L134">          TeamProjectsController.repoUrl(course, project.getRepoName()));</span>
     }
   }
 
@@ -141,7 +142,7 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
    * @param teamName the name of the team
    * @param projects the projects of the team, sorted by repository name
    */
-<span class="fc" id="L144">  public record StudentTeamProjects(Long teamId, String teamName, List&lt;TeamProjectRow&gt; projects) {}</span>
+<span class="fc" id="L145">  public record StudentTeamProjects(Long teamId, String teamName, List&lt;TeamProjectRow&gt; projects) {}</span>
 
   /**
    * One row of the Team Project Dashboard: a team project, with statistics about its repository
@@ -159,7 +160,7 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
    * @param points the sum of the points labels of the merged pull requests
    * @param error why there are no statistics, or null if there are
    */
-<span class="fc" id="L162">  public record DashboardRow(</span>
+<span class="fc" id="L163">  public record DashboardRow(</span>
       Long id,
       Long teamId,
       String teamName,
@@ -179,18 +180,18 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
      * @return the dashboard row
      */
     public static DashboardRow from(TeamProjectRow row, RepoStats stats) {
-<span class="fc" id="L182">      return new DashboardRow(</span>
-<span class="fc" id="L183">          row.id(),</span>
-<span class="fc" id="L184">          row.teamId(),</span>
-<span class="fc" id="L185">          row.teamName(),</span>
-<span class="fc" id="L186">          row.repoName(),</span>
-<span class="fc" id="L187">          row.repoUrl(),</span>
-<span class="fc" id="L188">          stats.ciStatus(),</span>
-<span class="fc" id="L189">          stats.openPullRequests(),</span>
-<span class="fc" id="L190">          stats.mergedPullRequests(),</span>
-<span class="fc" id="L191">          stats.teamCodeReviews(),</span>
-<span class="fc" id="L192">          stats.points(),</span>
-<span class="fc" id="L193">          stats.error());</span>
+<span class="fc" id="L183">      return new DashboardRow(</span>
+<span class="fc" id="L184">          row.id(),</span>
+<span class="fc" id="L185">          row.teamId(),</span>
+<span class="fc" id="L186">          row.teamName(),</span>
+<span class="fc" id="L187">          row.repoName(),</span>
+<span class="fc" id="L188">          row.repoUrl(),</span>
+<span class="fc" id="L189">          stats.ciStatus(),</span>
+<span class="fc" id="L190">          stats.openPullRequests(),</span>
+<span class="fc" id="L191">          stats.mergedPullRequests(),</span>
+<span class="fc" id="L192">          stats.teamCodeReviews(),</span>
+<span class="fc" id="L193">          stats.points(),</span>
+<span class="fc" id="L194">          stats.error());</span>
     }
   }
 
@@ -201,7 +202,7 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
    * @param repoName the name of the repository, as spelled on GitHub if it was found there
    * @param message what GitHub said, in words, for showing to the user
    */
-<span class="fc" id="L204">  public record CheckResult(boolean ok, String repoName, String message) {}</span>
+<span class="fc" id="L205">  public record CheckResult(boolean ok, String repoName, String message) {}</span>
 
   /**
    * What a CSV upload did.
@@ -210,7 +211,7 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
    * @param unchanged the number of rows that named a team project that already existed
    * @param rejected one message per row that could not be used, each starting with its row number
    */
-<span class="fc" id="L213">  public record UploadResult(int created, int unchanged, List&lt;String&gt; rejected) {}</span>
+<span class="fc" id="L214">  public record UploadResult(int created, int unchanged, List&lt;String&gt; rejected) {}</span>
 
   /**
    * Lists the projects of every team of a course.
@@ -223,8 +224,8 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
   @GetMapping(&quot;&quot;)
   public List&lt;TeamProjectRow&gt; getTeamProjects(
       @Parameter(name = &quot;courseId&quot;) @RequestParam Long courseId) {
-<span class="fc" id="L226">    Course course = ensureCourseExists(courseId);</span>
-<span class="fc" id="L227">    return rows(course);</span>
+<span class="fc" id="L227">    Course course = ensureCourseExists(courseId);</span>
+<span class="fc" id="L228">    return rows(course);</span>
   }
 
   /**
@@ -244,25 +245,18 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
   @GetMapping(&quot;/student&quot;)
   public List&lt;StudentTeamProjects&gt; getStudentTeamProjects(
       @Parameter(name = &quot;courseId&quot;) @RequestParam Long courseId) {
-<span class="fc" id="L247">    Course course = ensureCourseExists(courseId);</span>
-<span class="fc" id="L248">    String email = getCurrentUser().getUser().getEmail();</span>
-<span class="fc" id="L249">    Optional&lt;RosterStudent&gt; rosterStudent =</span>
-<span class="fc" id="L250">        rosterStudentRepository.findByCourseIdAndEmail(courseId, email);</span>
-<span class="fc bfc" id="L251" title="All 2 branches covered.">    if (rosterStudent.isEmpty()) {</span>
-<span class="fc" id="L252">      return List.of();</span>
-    }
-<span class="fc" id="L254">    return rosterStudent.get().getTeamMembers().stream()</span>
-<span class="fc" id="L255">        .map(TeamMember::getTeam)</span>
-<span class="fc" id="L256">        .sorted(Comparator.comparing(Team::getName, String.CASE_INSENSITIVE_ORDER))</span>
-<span class="fc" id="L257">        .map(</span>
+<span class="fc" id="L248">    Course course = ensureCourseExists(courseId);</span>
+<span class="fc" id="L249">    return currentUsersTeams(courseId).stream()</span>
+<span class="fc" id="L250">        .sorted(Comparator.comparing(Team::getName, String.CASE_INSENSITIVE_ORDER))</span>
+<span class="fc" id="L251">        .map(</span>
             team -&gt;
-<span class="fc" id="L259">                new StudentTeamProjects(</span>
-<span class="fc" id="L260">                    team.getId(),</span>
-<span class="fc" id="L261">                    team.getName(),</span>
-<span class="fc" id="L262">                    teamProjectRepository.findByTeamIdOrderByRepoNameAsc(team.getId()).stream()</span>
-<span class="fc" id="L263">                        .map(project -&gt; TeamProjectRow.from(project, course))</span>
-<span class="fc" id="L264">                        .toList()))</span>
-<span class="fc" id="L265">        .toList();</span>
+<span class="fc" id="L253">                new StudentTeamProjects(</span>
+<span class="fc" id="L254">                    team.getId(),</span>
+<span class="fc" id="L255">                    team.getName(),</span>
+<span class="fc" id="L256">                    teamProjectRepository.findByTeamIdOrderByRepoNameAsc(team.getId()).stream()</span>
+<span class="fc" id="L257">                        .map(project -&gt; TeamProjectRow.from(project, course))</span>
+<span class="fc" id="L258">                        .toList()))</span>
+<span class="fc" id="L259">        .toList();</span>
   }
 
   /**
@@ -287,23 +281,43 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
   @GetMapping(&quot;/dashboard&quot;)
   public List&lt;DashboardRow&gt; getDashboard(@Parameter(name = &quot;courseId&quot;) @RequestParam Long courseId)
       throws JsonProcessingException, NoSuchAlgorithmException, InvalidKeySpecException {
-<span class="fc" id="L290">    Course course = ensureCourseExists(courseId);</span>
-<span class="fc" id="L291">    List&lt;TeamProject&gt; projects =</span>
-<span class="fc" id="L292">        teamProjectRepository.findByTeamCourseIdOrderByTeamNameAscRepoNameAsc(courseId);</span>
-<span class="fc" id="L293">    List&lt;RepoStats&gt; stats =</span>
-<span class="fc" id="L294">        teamProjectStatsService.statsFor(</span>
-            course,
-<span class="fc" id="L296">            projects.stream()</span>
-<span class="fc" id="L297">                .map(</span>
-                    project -&gt;
-<span class="fc" id="L299">                        new RepoRequest(</span>
-<span class="fc" id="L300">                            project.getRepoName(), githubLogins(course, project.getTeam())))</span>
-<span class="fc" id="L301">                .toList());</span>
-<span class="fc" id="L302">    List&lt;DashboardRow&gt; rows = new ArrayList&lt;&gt;();</span>
-<span class="fc bfc" id="L303" title="All 2 branches covered.">    for (int i = 0; i &lt; projects.size(); i++) {</span>
-<span class="fc" id="L304">      rows.add(DashboardRow.from(TeamProjectRow.from(projects.get(i), course), stats.get(i)));</span>
-    }
-<span class="fc" id="L306">    return rows;</span>
+<span class="fc" id="L284">    Course course = ensureCourseExists(courseId);</span>
+<span class="fc" id="L285">    return dashboardRows(</span>
+<span class="fc" id="L286">        course, teamProjectRepository.findByTeamCourseIdOrderByTeamNameAscRepoNameAsc(courseId));</span>
+  }
+
+  /**
+   * The statistics of the projects of one of the current user's own teams in a course, as on the
+   * Team Project Dashboard. The user is found on the course's roster by email, as {@code
+   * CourseSecurity.hasCourseMemberPermissions} does; a team the user is not on is treated as not
+   * found, and GitHub is not asked about it.
+   *
+   * @param courseId the id of the course
+   * @param teamId the id of one of the current user's teams in the course
+   * @return one row per project of the team, sorted by repository name
+   * @throws JsonProcessingException if the GitHub app's token cannot be made
+   * @throws NoSuchAlgorithmException if the GitHub app's key cannot be used
+   * @throws InvalidKeySpecException if the GitHub app's key cannot be used
+   */
+  @Operation(
+      summary = &quot;The projects of one of the current user's teams, with statistics from GitHub&quot;,
+      description =
+          &quot;The same statistics as the Team Project Dashboard, for the projects of one team that the&quot;
+              + &quot; current user is on. A team the user is not on is a 404.&quot;)
+  @PreAuthorize(&quot;@CourseSecurity.hasCourseMemberPermissions(#root, #courseId)&quot;)
+  @GetMapping(&quot;/student/dashboard&quot;)
+  public List&lt;DashboardRow&gt; getStudentTeamDashboard(
+      @Parameter(name = &quot;courseId&quot;) @RequestParam Long courseId,
+      @Parameter(name = &quot;teamId&quot;) @RequestParam Long teamId)
+      throws JsonProcessingException, NoSuchAlgorithmException, InvalidKeySpecException {
+<span class="fc" id="L313">    Course course = ensureCourseExists(courseId);</span>
+<span class="fc" id="L314">    Team team =</span>
+<span class="fc" id="L315">        currentUsersTeams(courseId).stream()</span>
+<span class="fc" id="L316">            .filter(candidate -&gt; candidate.getId().equals(teamId))</span>
+<span class="fc" id="L317">            .findFirst()</span>
+<span class="fc" id="L318">            .orElseThrow(() -&gt; new EntityNotFoundException(Team.class, teamId));</span>
+<span class="fc" id="L319">    return dashboardRows(</span>
+<span class="fc" id="L320">        course, teamProjectRepository.findByTeamIdOrderByRepoNameAsc(team.getId()));</span>
   }
 
   /**
@@ -329,9 +343,9 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
       @Parameter(name = &quot;teamId&quot;) @RequestParam Long teamId,
       @Parameter(name = &quot;repoName&quot;) @RequestParam String repoName)
       throws JsonProcessingException, NoSuchAlgorithmException, InvalidKeySpecException {
-<span class="fc" id="L332">    Course course = ensureCourseExists(courseId);</span>
-<span class="fc" id="L333">    Team team = findTeamInCourse(courseId, teamId);</span>
-<span class="fc" id="L334">    return check(course, team, normalizeRepoName(repoName));</span>
+<span class="fc" id="L346">    Course course = ensureCourseExists(courseId);</span>
+<span class="fc" id="L347">    Team team = findTeamInCourse(courseId, teamId);</span>
+<span class="fc" id="L348">    return check(course, team, normalizeRepoName(repoName));</span>
   }
 
   /**
@@ -359,21 +373,21 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
       @Parameter(name = &quot;teamId&quot;) @RequestParam Long teamId,
       @Parameter(name = &quot;repoName&quot;) @RequestParam String repoName)
       throws JsonProcessingException, NoSuchAlgorithmException, InvalidKeySpecException {
-<span class="fc" id="L362">    Course course = ensureCourseExists(courseId);</span>
-<span class="fc" id="L363">    Team team = findTeamInCourse(courseId, teamId);</span>
-<span class="fc" id="L364">    String normalizedRepoName = normalizeRepoName(repoName);</span>
+<span class="fc" id="L376">    Course course = ensureCourseExists(courseId);</span>
+<span class="fc" id="L377">    Team team = findTeamInCourse(courseId, teamId);</span>
+<span class="fc" id="L378">    String normalizedRepoName = normalizeRepoName(repoName);</span>
 
-<span class="fc bfc" id="L366" title="All 2 branches covered.">    if (isDuplicate(team, normalizedRepoName)) {</span>
-<span class="fc" id="L367">      throw duplicate(team, normalizedRepoName);</span>
+<span class="fc bfc" id="L380" title="All 2 branches covered.">    if (isDuplicate(team, normalizedRepoName)) {</span>
+<span class="fc" id="L381">      throw duplicate(team, normalizedRepoName);</span>
     }
-<span class="fc" id="L369">    CheckResult checkResult = check(course, team, normalizedRepoName);</span>
-<span class="fc bfc" id="L370" title="All 2 branches covered.">    if (!checkResult.ok()) {</span>
-<span class="fc" id="L371">      throw new IllegalArgumentException(checkResult.message());</span>
+<span class="fc" id="L383">    CheckResult checkResult = check(course, team, normalizedRepoName);</span>
+<span class="fc bfc" id="L384" title="All 2 branches covered.">    if (!checkResult.ok()) {</span>
+<span class="fc" id="L385">      throw new IllegalArgumentException(checkResult.message());</span>
     }
 
     // Stored as GitHub spells it; repository names are not case sensitive
-<span class="fc" id="L375">    TeamProject project = TeamProject.builder().team(team).repoName(checkResult.repoName()).build();</span>
-<span class="fc" id="L376">    return TeamProjectRow.from(teamProjectRepository.save(project), course);</span>
+<span class="fc" id="L389">    TeamProject project = TeamProject.builder().team(team).repoName(checkResult.repoName()).build();</span>
+<span class="fc" id="L390">    return TeamProjectRow.from(teamProjectRepository.save(project), course);</span>
   }
 
   /**
@@ -389,10 +403,10 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
   public Object deleteTeamProject(
       @Parameter(name = &quot;courseId&quot;) @RequestParam Long courseId,
       @Parameter(name = &quot;id&quot;) @RequestParam Long id) {
-<span class="fc" id="L392">    ensureCourseExists(courseId);</span>
-<span class="fc" id="L393">    TeamProject existing = findTeamProjectInCourse(courseId, id);</span>
-<span class="fc" id="L394">    teamProjectRepository.delete(existing);</span>
-<span class="fc" id="L395">    return genericMessage(&quot;Team project with id %d deleted&quot;.formatted(id));</span>
+<span class="fc" id="L406">    ensureCourseExists(courseId);</span>
+<span class="fc" id="L407">    TeamProject existing = findTeamProjectInCourse(courseId, id);</span>
+<span class="fc" id="L408">    teamProjectRepository.delete(existing);</span>
+<span class="fc" id="L409">    return genericMessage(&quot;Team project with id %d deleted&quot;.formatted(id));</span>
   }
 
   /**
@@ -424,70 +438,70 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
       @Parameter(name = &quot;courseId&quot;) @RequestParam Long courseId,
       @Parameter(name = &quot;file&quot;) @RequestParam(&quot;file&quot;) MultipartFile file)
       throws IOException, CsvException, NoSuchAlgorithmException, InvalidKeySpecException {
-<span class="fc" id="L427">    Course course = ensureCourseExists(courseId);</span>
+<span class="fc" id="L441">    Course course = ensureCourseExists(courseId);</span>
 
-<span class="fc" id="L429">    int created = 0;</span>
-<span class="fc" id="L430">    int unchanged = 0;</span>
-<span class="fc" id="L431">    List&lt;String&gt; rejected = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L443">    int created = 0;</span>
+<span class="fc" id="L444">    int unchanged = 0;</span>
+<span class="fc" id="L445">    List&lt;String&gt; rejected = new ArrayList&lt;&gt;();</span>
 
-<span class="fc" id="L433">    try (InputStream inputStream = new BufferedInputStream(file.getInputStream());</span>
-<span class="fc" id="L434">        InputStreamReader reader = new InputStreamReader(inputStream, StandardCharsets.UTF_8);</span>
-<span class="fc" id="L435">        CSVReader csvReader = new CSVReader(reader)) {</span>
+<span class="fc" id="L447">    try (InputStream inputStream = new BufferedInputStream(file.getInputStream());</span>
+<span class="fc" id="L448">        InputStreamReader reader = new InputStreamReader(inputStream, StandardCharsets.UTF_8);</span>
+<span class="fc" id="L449">        CSVReader csvReader = new CSVReader(reader)) {</span>
 
-<span class="fc" id="L437">      String[] headers = csvReader.readNext();</span>
-<span class="fc bfc" id="L438" title="All 2 branches covered.">      if (headers == null) {</span>
-<span class="fc" id="L439">        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, &quot;CSV file is empty&quot;);</span>
+<span class="fc" id="L451">      String[] headers = csvReader.readNext();</span>
+<span class="fc bfc" id="L452" title="All 2 branches covered.">      if (headers == null) {</span>
+<span class="fc" id="L453">        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, &quot;CSV file is empty&quot;);</span>
       }
-<span class="fc" id="L441">      headers[0] = withoutByteOrderMark(headers[0]);</span>
-<span class="fc bfc" id="L442" title="All 2 branches covered.">      if (!headersMatch(headers)) {</span>
-<span class="fc" id="L443">        throw new ResponseStatusException(</span>
+<span class="fc" id="L455">      headers[0] = withoutByteOrderMark(headers[0]);</span>
+<span class="fc bfc" id="L456" title="All 2 branches covered.">      if (!headersMatch(headers)) {</span>
+<span class="fc" id="L457">        throw new ResponseStatusException(</span>
             HttpStatus.BAD_REQUEST,
-<span class="fc" id="L445">            &quot;CSV headers do not match expected format. Expected: %s&quot;.formatted(CSV_HEADERS));</span>
+<span class="fc" id="L459">            &quot;CSV headers do not match expected format. Expected: %s&quot;.formatted(CSV_HEADERS));</span>
       }
 
       // The header is row 1 of the spreadsheet, so the first row of data is row 2.
-<span class="fc" id="L449">      int rowNumber = 1;</span>
+<span class="fc" id="L463">      int rowNumber = 1;</span>
       String[] row;
-<span class="fc bfc" id="L451" title="All 2 branches covered.">      while ((row = csvReader.readNext()) != null) {</span>
-<span class="fc" id="L452">        rowNumber++;</span>
-<span class="fc bfc" id="L453" title="All 2 branches covered.">        if (Arrays.stream(row).allMatch(String::isBlank)) {</span>
-<span class="fc" id="L454">          continue;</span>
-        }
-<span class="fc bfc" id="L456" title="All 2 branches covered.">        if (row.length &lt; 2) {</span>
-<span class="fc" id="L457">          rejected.add(</span>
-              &quot;Row %d: expected 2 columns (%s) but found %d&quot;
-<span class="fc" id="L459">                  .formatted(rowNumber, CSV_HEADERS, row.length));</span>
-<span class="fc" id="L460">          continue;</span>
-        }
-<span class="fc" id="L462">        String teamName = row[0].strip();</span>
-<span class="fc" id="L463">        String repoName = row[1].strip();</span>
-
-<span class="fc" id="L465">        Optional&lt;Team&gt; team = teamRepository.findByCourseIdAndName(courseId, teamName);</span>
-<span class="fc bfc" id="L466" title="All 2 branches covered.">        if (team.isEmpty()) {</span>
-<span class="fc" id="L467">          rejected.add(&quot;Row %d: team %s not found&quot;.formatted(rowNumber, teamName));</span>
+<span class="fc bfc" id="L465" title="All 2 branches covered.">      while ((row = csvReader.readNext()) != null) {</span>
+<span class="fc" id="L466">        rowNumber++;</span>
+<span class="fc bfc" id="L467" title="All 2 branches covered.">        if (Arrays.stream(row).allMatch(String::isBlank)) {</span>
 <span class="fc" id="L468">          continue;</span>
         }
-<span class="fc bfc" id="L470" title="All 2 branches covered.">        if (!isValidRepoName(repoName)) {</span>
+<span class="fc bfc" id="L470" title="All 2 branches covered.">        if (row.length &lt; 2) {</span>
 <span class="fc" id="L471">          rejected.add(</span>
-<span class="fc" id="L472">              &quot;Row %d: repository name \&quot;%s\&quot; is not valid&quot;.formatted(rowNumber, repoName));</span>
-<span class="fc" id="L473">          continue;</span>
+              &quot;Row %d: expected 2 columns (%s) but found %d&quot;
+<span class="fc" id="L473">                  .formatted(rowNumber, CSV_HEADERS, row.length));</span>
+<span class="fc" id="L474">          continue;</span>
         }
-<span class="fc bfc" id="L475" title="All 2 branches covered.">        if (isDuplicate(team.get(), repoName)) {</span>
-<span class="fc" id="L476">          unchanged++;</span>
-<span class="fc" id="L477">          continue;</span>
-        }
-<span class="fc" id="L479">        CheckResult checkResult = check(course, team.get(), repoName);</span>
-<span class="fc bfc" id="L480" title="All 2 branches covered.">        if (!checkResult.ok()) {</span>
-<span class="fc" id="L481">          rejected.add(&quot;Row %d: %s&quot;.formatted(rowNumber, checkResult.message()));</span>
+<span class="fc" id="L476">        String teamName = row[0].strip();</span>
+<span class="fc" id="L477">        String repoName = row[1].strip();</span>
+
+<span class="fc" id="L479">        Optional&lt;Team&gt; team = teamRepository.findByCourseIdAndName(courseId, teamName);</span>
+<span class="fc bfc" id="L480" title="All 2 branches covered.">        if (team.isEmpty()) {</span>
+<span class="fc" id="L481">          rejected.add(&quot;Row %d: team %s not found&quot;.formatted(rowNumber, teamName));</span>
 <span class="fc" id="L482">          continue;</span>
         }
-<span class="fc" id="L484">        teamProjectRepository.save(</span>
-<span class="fc" id="L485">            TeamProject.builder().team(team.get()).repoName(checkResult.repoName()).build());</span>
-<span class="fc" id="L486">        created++;</span>
-<span class="fc" id="L487">      }</span>
+<span class="fc bfc" id="L484" title="All 2 branches covered.">        if (!isValidRepoName(repoName)) {</span>
+<span class="fc" id="L485">          rejected.add(</span>
+<span class="fc" id="L486">              &quot;Row %d: repository name \&quot;%s\&quot; is not valid&quot;.formatted(rowNumber, repoName));</span>
+<span class="fc" id="L487">          continue;</span>
+        }
+<span class="fc bfc" id="L489" title="All 2 branches covered.">        if (isDuplicate(team.get(), repoName)) {</span>
+<span class="fc" id="L490">          unchanged++;</span>
+<span class="fc" id="L491">          continue;</span>
+        }
+<span class="fc" id="L493">        CheckResult checkResult = check(course, team.get(), repoName);</span>
+<span class="fc bfc" id="L494" title="All 2 branches covered.">        if (!checkResult.ok()) {</span>
+<span class="fc" id="L495">          rejected.add(&quot;Row %d: %s&quot;.formatted(rowNumber, checkResult.message()));</span>
+<span class="fc" id="L496">          continue;</span>
+        }
+<span class="fc" id="L498">        teamProjectRepository.save(</span>
+<span class="fc" id="L499">            TeamProject.builder().team(team.get()).repoName(checkResult.repoName()).build());</span>
+<span class="fc" id="L500">        created++;</span>
+<span class="fc" id="L501">      }</span>
     }
 
-<span class="fc" id="L490">    return new UploadResult(created, unchanged, rejected);</span>
+<span class="fc" id="L504">    return new UploadResult(created, unchanged, rejected);</span>
   }
 
   /**
@@ -519,29 +533,29 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
   public ResponseEntity&lt;StreamingResponseBody&gt; downloadCsv(
       @Parameter(name = &quot;courseId&quot;, description = &quot;course id&quot;, example = &quot;1&quot;) @RequestParam
           Long courseId) {
-<span class="fc" id="L522">    Course course = ensureCourseExists(courseId);</span>
+<span class="fc" id="L536">    Course course = ensureCourseExists(courseId);</span>
     // Loaded here, rather than while streaming, so that it happens on the request's own thread
-<span class="fc" id="L524">    List&lt;TeamProjectRow&gt; rows = rows(course);</span>
+<span class="fc" id="L538">    List&lt;TeamProjectRow&gt; rows = rows(course);</span>
 
-<span class="fc" id="L526">    StreamingResponseBody stream =</span>
+<span class="fc" id="L540">    StreamingResponseBody stream =</span>
         (outputStream) -&gt; {
-<span class="fc" id="L528">          try (Writer writer = new OutputStreamWriter(outputStream, StandardCharsets.UTF_8);</span>
-<span class="fc" id="L529">              CSVPrinter csvPrinter = new CSVPrinter(writer, CSVFormat.DEFAULT)) {</span>
-<span class="fc" id="L530">            csvPrinter.printRecord((Object[]) CSV_HEADERS.split(&quot;,&quot;));</span>
-<span class="fc bfc" id="L531" title="All 2 branches covered.">            for (TeamProjectRow row : rows) {</span>
-<span class="fc" id="L532">              csvPrinter.printRecord(row.teamName(), row.repoName());</span>
-<span class="fc" id="L533">            }</span>
+<span class="fc" id="L542">          try (Writer writer = new OutputStreamWriter(outputStream, StandardCharsets.UTF_8);</span>
+<span class="fc" id="L543">              CSVPrinter csvPrinter = new CSVPrinter(writer, CSVFormat.DEFAULT)) {</span>
+<span class="fc" id="L544">            csvPrinter.printRecord((Object[]) CSV_HEADERS.split(&quot;,&quot;));</span>
+<span class="fc bfc" id="L545" title="All 2 branches covered.">            for (TeamProjectRow row : rows) {</span>
+<span class="fc" id="L546">              csvPrinter.printRecord(row.teamName(), row.repoName());</span>
+<span class="fc" id="L547">            }</span>
           }
-<span class="fc" id="L535">        };</span>
+<span class="fc" id="L549">        };</span>
 
-<span class="fc" id="L537">    return ResponseEntity.ok()</span>
-<span class="fc" id="L538">        .contentType(MediaType.parseMediaType(&quot;text/csv; charset=UTF-8&quot;))</span>
-<span class="fc" id="L539">        .header(</span>
+<span class="fc" id="L551">    return ResponseEntity.ok()</span>
+<span class="fc" id="L552">        .contentType(MediaType.parseMediaType(&quot;text/csv; charset=UTF-8&quot;))</span>
+<span class="fc" id="L553">        .header(</span>
             HttpHeaders.CONTENT_DISPOSITION,
-<span class="fc" id="L541">            String.format(&quot;attachment;filename=%s_team_projects.csv&quot;, course.getCourseName()))</span>
-<span class="fc" id="L542">        .header(HttpHeaders.CONTENT_TYPE, &quot;text/csv; charset=UTF-8&quot;)</span>
-<span class="fc" id="L543">        .header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, HttpHeaders.CONTENT_DISPOSITION)</span>
-<span class="fc" id="L544">        .body(stream);</span>
+<span class="fc" id="L555">            String.format(&quot;attachment;filename=%s_team_projects.csv&quot;, course.getCourseName()))</span>
+<span class="fc" id="L556">        .header(HttpHeaders.CONTENT_TYPE, &quot;text/csv; charset=UTF-8&quot;)</span>
+<span class="fc" id="L557">        .header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, HttpHeaders.CONTENT_DISPOSITION)</span>
+<span class="fc" id="L558">        .body(stream);</span>
   }
 
   /**
@@ -552,7 +566,7 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
    * @return the address, e.g. {@code https://github.com/ucsb-cs156-s26/proj-courses-s26-01}
    */
   static String repoUrl(Course course, String repoName) {
-<span class="fc" id="L555">    return &quot;https://github.com/%s/%s&quot;.formatted(course.getOrgName(), repoName);</span>
+<span class="fc" id="L569">    return &quot;https://github.com/%s/%s&quot;.formatted(course.getOrgName(), repoName);</span>
   }
 
   /**
@@ -565,45 +579,45 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
    */
   CheckResult check(Course course, Team team, String repoName)
       throws JsonProcessingException, NoSuchAlgorithmException, InvalidKeySpecException {
-<span class="fc" id="L568">    String fullName = &quot;%s/%s&quot;.formatted(course.getOrgName(), repoName);</span>
-<span class="fc bfc" id="L569" title="All 2 branches covered.">    if (team.getGithubTeamSlug() == null) {</span>
-<span class="fc" id="L570">      return new CheckResult(</span>
+<span class="fc" id="L582">    String fullName = &quot;%s/%s&quot;.formatted(course.getOrgName(), repoName);</span>
+<span class="fc bfc" id="L583" title="All 2 branches covered.">    if (team.getGithubTeamSlug() == null) {</span>
+<span class="fc" id="L584">      return new CheckResult(</span>
           false,
           repoName,
           &quot;Team %s is not on GitHub yet; push the teams to GitHub, then try again.&quot;
-<span class="fc" id="L574">              .formatted(team.getName()));</span>
+<span class="fc" id="L588">              .formatted(team.getName()));</span>
     }
-<span class="fc" id="L576">    TeamRepoCheck repoCheck =</span>
-<span class="fc" id="L577">        teamProjectGithubService.checkTeamRepoAccess(course, team.getGithubTeamSlug(), repoName);</span>
-<span class="fc" id="L578">    String actualFullName = &quot;%s/%s&quot;.formatted(course.getOrgName(), repoCheck.repoName());</span>
-<span class="fc bfc" id="L579" title="All 5 branches covered.">    return switch (repoCheck.access()) {</span>
+<span class="fc" id="L590">    TeamRepoCheck repoCheck =</span>
+<span class="fc" id="L591">        teamProjectGithubService.checkTeamRepoAccess(course, team.getGithubTeamSlug(), repoName);</span>
+<span class="fc" id="L592">    String actualFullName = &quot;%s/%s&quot;.formatted(course.getOrgName(), repoCheck.repoName());</span>
+<span class="fc bfc" id="L593" title="All 5 branches covered.">    return switch (repoCheck.access()) {</span>
       case REPO_NOT_FOUND -&gt;
-<span class="fc" id="L581">          new CheckResult(</span>
-<span class="fc" id="L582">              false, repoName, &quot;Repository %s was not found on GitHub.&quot;.formatted(fullName));</span>
+<span class="fc" id="L595">          new CheckResult(</span>
+<span class="fc" id="L596">              false, repoName, &quot;Repository %s was not found on GitHub.&quot;.formatted(fullName));</span>
       case TEAM_NOT_FOUND -&gt;
-<span class="fc" id="L584">          new CheckResult(</span>
+<span class="fc" id="L598">          new CheckResult(</span>
               false,
-<span class="fc" id="L586">              repoCheck.repoName(),</span>
+<span class="fc" id="L600">              repoCheck.repoName(),</span>
               &quot;Team %s was not found on GitHub; push the teams to GitHub, then try again.&quot;
-<span class="fc" id="L588">                  .formatted(team.getName()));</span>
+<span class="fc" id="L602">                  .formatted(team.getName()));</span>
       case NO_ACCESS -&gt;
-<span class="fc" id="L590">          new CheckResult(</span>
+<span class="fc" id="L604">          new CheckResult(</span>
               false,
-<span class="fc" id="L592">              repoCheck.repoName(),</span>
+<span class="fc" id="L606">              repoCheck.repoName(),</span>
               &quot;Team %s has no access to %s; it needs write permission or higher.&quot;
-<span class="fc" id="L594">                  .formatted(team.getName(), actualFullName));</span>
+<span class="fc" id="L608">                  .formatted(team.getName(), actualFullName));</span>
       case READ_ONLY -&gt;
-<span class="fc" id="L596">          new CheckResult(</span>
+<span class="fc" id="L610">          new CheckResult(</span>
               false,
-<span class="fc" id="L598">              repoCheck.repoName(),</span>
+<span class="fc" id="L612">              repoCheck.repoName(),</span>
               &quot;Team %s can only read %s; it needs write permission or higher.&quot;
-<span class="fc" id="L600">                  .formatted(team.getName(), actualFullName));</span>
+<span class="fc" id="L614">                  .formatted(team.getName(), actualFullName));</span>
       case WRITE -&gt;
-<span class="fc" id="L602">          new CheckResult(</span>
+<span class="fc" id="L616">          new CheckResult(</span>
               true,
-<span class="fc" id="L604">              repoCheck.repoName(),</span>
+<span class="fc" id="L618">              repoCheck.repoName(),</span>
               &quot;Team %s has write permission or higher on %s.&quot;
-<span class="fc" id="L606">                  .formatted(team.getName(), actualFullName));</span>
+<span class="fc" id="L620">                  .formatted(team.getName(), actualFullName));</span>
     };
   }
 
@@ -618,32 +632,68 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
    */
   static Set&lt;String&gt; githubLogins(Course course, Team team) {
     Stream&lt;String&gt; logins =
-<span class="fc bfc" id="L621" title="All 2 branches covered.">        Boolean.TRUE.equals(team.getIsStaffTeam())</span>
-<span class="fc" id="L622">            ? Objects.requireNonNullElse(course.getCourseStaff(), List.&lt;CourseStaff&gt;of()).stream()</span>
-<span class="fc" id="L623">                .map(CourseStaff::getGithubLogin)</span>
-<span class="fc" id="L624">            : Objects.requireNonNullElse(team.getTeamMembers(), List.&lt;TeamMember&gt;of()).stream()</span>
-<span class="fc" id="L625">                .map(member -&gt; member.getRosterStudent().getGithubLogin());</span>
-<span class="fc" id="L626">    return logins.filter(Objects::nonNull).collect(Collectors.toSet());</span>
+<span class="fc bfc" id="L635" title="All 2 branches covered.">        Boolean.TRUE.equals(team.getIsStaffTeam())</span>
+<span class="fc" id="L636">            ? Objects.requireNonNullElse(course.getCourseStaff(), List.&lt;CourseStaff&gt;of()).stream()</span>
+<span class="fc" id="L637">                .map(CourseStaff::getGithubLogin)</span>
+<span class="fc" id="L638">            : Objects.requireNonNullElse(team.getTeamMembers(), List.&lt;TeamMember&gt;of()).stream()</span>
+<span class="fc" id="L639">                .map(member -&gt; member.getRosterStudent().getGithubLogin());</span>
+<span class="fc" id="L640">    return logins.filter(Objects::nonNull).collect(Collectors.toSet());</span>
+  }
+
+  /**
+   * Puts team projects and the statistics of their repositories together, asking GitHub about all
+   * of them at once.
+   */
+  private List&lt;DashboardRow&gt; dashboardRows(Course course, List&lt;TeamProject&gt; projects)
+      throws JsonProcessingException, NoSuchAlgorithmException, InvalidKeySpecException {
+<span class="fc" id="L649">    List&lt;RepoStats&gt; stats =</span>
+<span class="fc" id="L650">        teamProjectStatsService.statsFor(</span>
+            course,
+<span class="fc" id="L652">            projects.stream()</span>
+<span class="fc" id="L653">                .map(</span>
+                    project -&gt;
+<span class="fc" id="L655">                        new RepoRequest(</span>
+<span class="fc" id="L656">                            project.getRepoName(), githubLogins(course, project.getTeam())))</span>
+<span class="fc" id="L657">                .toList());</span>
+<span class="fc" id="L658">    List&lt;DashboardRow&gt; rows = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L659" title="All 2 branches covered.">    for (int i = 0; i &lt; projects.size(); i++) {</span>
+<span class="fc" id="L660">      rows.add(DashboardRow.from(TeamProjectRow.from(projects.get(i), course), stats.get(i)));</span>
+    }
+<span class="fc" id="L662">    return rows;</span>
+  }
+
+  /**
+   * The current user's teams in a course. The user is found on the course's roster by email; a user
+   * who is not on the roster has no teams.
+   */
+  private List&lt;Team&gt; currentUsersTeams(Long courseId) {
+<span class="fc" id="L670">    String email = getCurrentUser().getUser().getEmail();</span>
+<span class="fc" id="L671">    Optional&lt;RosterStudent&gt; rosterStudent =</span>
+<span class="fc" id="L672">        rosterStudentRepository.findByCourseIdAndEmail(courseId, email);</span>
+<span class="fc bfc" id="L673" title="All 2 branches covered.">    if (rosterStudent.isEmpty()) {</span>
+<span class="fc" id="L674">      return List.of();</span>
+    }
+<span class="fc" id="L676">    return rosterStudent.get().getTeamMembers().stream().map(TeamMember::getTeam).toList();</span>
   }
 
   private Course ensureCourseExists(Long courseId) {
-<span class="fc" id="L630">    return courseRepository</span>
-<span class="fc" id="L631">        .findById(courseId)</span>
-<span class="fc" id="L632">        .orElseThrow(() -&gt; new EntityNotFoundException(Course.class, courseId));</span>
+<span class="fc" id="L680">    return courseRepository</span>
+<span class="fc" id="L681">        .findById(courseId)</span>
+<span class="fc" id="L682">        .orElseThrow(() -&gt; new EntityNotFoundException(Course.class, courseId));</span>
   }
 
   private List&lt;TeamProjectRow&gt; rows(Course course) {
-<span class="fc" id="L636">    return teamProjectRepository</span>
-<span class="fc" id="L637">        .findByTeamCourseIdOrderByTeamNameAscRepoNameAsc(course.getId())</span>
-<span class="fc" id="L638">        .stream()</span>
-<span class="fc" id="L639">        .map(project -&gt; TeamProjectRow.from(project, course))</span>
-<span class="fc" id="L640">        .toList();</span>
+<span class="fc" id="L686">    return teamProjectRepository</span>
+<span class="fc" id="L687">        .findByTeamCourseIdOrderByTeamNameAscRepoNameAsc(course.getId())</span>
+<span class="fc" id="L688">        .stream()</span>
+<span class="fc" id="L689">        .map(project -&gt; TeamProjectRow.from(project, course))</span>
+<span class="fc" id="L690">        .toList();</span>
   }
 
   private boolean isDuplicate(Team team, String repoName) {
-<span class="fc" id="L644">    return teamProjectRepository</span>
-<span class="fc" id="L645">        .findByTeamIdAndRepoNameIgnoreCase(team.getId(), repoName)</span>
-<span class="fc" id="L646">        .isPresent();</span>
+<span class="fc" id="L694">    return teamProjectRepository</span>
+<span class="fc" id="L695">        .findByTeamIdAndRepoNameIgnoreCase(team.getId(), repoName)</span>
+<span class="fc" id="L696">        .isPresent();</span>
   }
 
   /**
@@ -652,10 +702,10 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
    * manage.
    */
   private Team findTeamInCourse(Long courseId, Long teamId) {
-<span class="fc" id="L655">    return teamRepository</span>
-<span class="fc" id="L656">        .findById(teamId)</span>
-<span class="fc" id="L657">        .filter(team -&gt; team.getCourse().getId().equals(courseId))</span>
-<span class="fc" id="L658">        .orElseThrow(() -&gt; new EntityNotFoundException(Team.class, teamId));</span>
+<span class="fc" id="L705">    return teamRepository</span>
+<span class="fc" id="L706">        .findById(teamId)</span>
+<span class="fc" id="L707">        .filter(team -&gt; team.getCourse().getId().equals(courseId))</span>
+<span class="fc" id="L708">        .orElseThrow(() -&gt; new EntityNotFoundException(Team.class, teamId));</span>
   }
 
   /**
@@ -663,10 +713,10 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
    * of another course is treated as not found.
    */
   private TeamProject findTeamProjectInCourse(Long courseId, Long id) {
-<span class="fc" id="L666">    return teamProjectRepository</span>
-<span class="fc" id="L667">        .findById(id)</span>
-<span class="fc" id="L668">        .filter(project -&gt; project.getTeam().getCourse().getId().equals(courseId))</span>
-<span class="fc" id="L669">        .orElseThrow(() -&gt; new EntityNotFoundException(TeamProject.class, id));</span>
+<span class="fc" id="L716">    return teamProjectRepository</span>
+<span class="fc" id="L717">        .findById(id)</span>
+<span class="fc" id="L718">        .filter(project -&gt; project.getTeam().getCourse().getId().equals(courseId))</span>
+<span class="fc" id="L719">        .orElseThrow(() -&gt; new EntityNotFoundException(TeamProject.class, id));</span>
   }
 
   /**
@@ -676,25 +726,25 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
    * @return true if GitHub would accept it as the name of a repository
    */
   static boolean isValidRepoName(String repoName) {
-<span class="fc bfc" id="L679" title="All 2 branches covered.">    return REPO_NAME_PATTERN.matcher(repoName).matches()</span>
-<span class="fc bfc" id="L680" title="All 2 branches covered.">        &amp;&amp; !repoName.equals(&quot;.&quot;)</span>
-<span class="fc bfc" id="L681" title="All 2 branches covered.">        &amp;&amp; !repoName.equals(&quot;..&quot;);</span>
+<span class="fc bfc" id="L729" title="All 2 branches covered.">    return REPO_NAME_PATTERN.matcher(repoName).matches()</span>
+<span class="fc bfc" id="L730" title="All 2 branches covered.">        &amp;&amp; !repoName.equals(&quot;.&quot;)</span>
+<span class="fc bfc" id="L731" title="All 2 branches covered.">        &amp;&amp; !repoName.equals(&quot;..&quot;);</span>
   }
 
   /** Strips a repository name; a name that is not a valid repository name is a 400. */
   private static String normalizeRepoName(String repoName) {
-<span class="fc" id="L686">    String normalized = repoName.strip();</span>
-<span class="fc bfc" id="L687" title="All 2 branches covered.">    if (!isValidRepoName(normalized)) {</span>
-<span class="fc" id="L688">      throw new IllegalArgumentException(</span>
-<span class="fc" id="L689">          &quot;Repository name \&quot;%s\&quot; is not valid: %s&quot;.formatted(normalized, REPO_NAME_RULES));</span>
+<span class="fc" id="L736">    String normalized = repoName.strip();</span>
+<span class="fc bfc" id="L737" title="All 2 branches covered.">    if (!isValidRepoName(normalized)) {</span>
+<span class="fc" id="L738">      throw new IllegalArgumentException(</span>
+<span class="fc" id="L739">          &quot;Repository name \&quot;%s\&quot; is not valid: %s&quot;.formatted(normalized, REPO_NAME_RULES));</span>
     }
-<span class="fc" id="L691">    return normalized;</span>
+<span class="fc" id="L741">    return normalized;</span>
   }
 
   private static ResponseStatusException duplicate(Team team, String repoName) {
-<span class="fc" id="L695">    return new ResponseStatusException(</span>
+<span class="fc" id="L745">    return new ResponseStatusException(</span>
         HttpStatus.CONFLICT,
-<span class="fc" id="L697">        &quot;Repository %s is already a project of team %s&quot;.formatted(repoName, team.getName()));</span>
+<span class="fc" id="L747">        &quot;Repository %s is already a project of team %s&quot;.formatted(repoName, team.getName()));</span>
   }
 
   /**
@@ -702,7 +752,7 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
    * file can have one.
    */
   private static String withoutByteOrderMark(String cell) {
-<span class="fc bfc" id="L705" title="All 2 branches covered.">    return cell.startsWith(BYTE_ORDER_MARK) ? cell.substring(BYTE_ORDER_MARK.length()) : cell;</span>
+<span class="fc bfc" id="L755" title="All 2 branches covered.">    return cell.startsWith(BYTE_ORDER_MARK) ? cell.substring(BYTE_ORDER_MARK.length()) : cell;</span>
   }
 
   /**
@@ -710,16 +760,16 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
    * surrounding whitespace; further columns are allowed and ignored.
    */
   private static boolean headersMatch(String[] headers) {
-<span class="fc" id="L713">    String[] expectedHeaders = CSV_HEADERS.split(&quot;,&quot;);</span>
-<span class="fc bfc" id="L714" title="All 2 branches covered.">    if (headers.length &lt; expectedHeaders.length) {</span>
-<span class="fc" id="L715">      return false;</span>
+<span class="fc" id="L763">    String[] expectedHeaders = CSV_HEADERS.split(&quot;,&quot;);</span>
+<span class="fc bfc" id="L764" title="All 2 branches covered.">    if (headers.length &lt; expectedHeaders.length) {</span>
+<span class="fc" id="L765">      return false;</span>
     }
-<span class="fc bfc" id="L717" title="All 2 branches covered.">    for (int i = 0; i &lt; expectedHeaders.length; i++) {</span>
-<span class="fc bfc" id="L718" title="All 2 branches covered.">      if (!expectedHeaders[i].equalsIgnoreCase(headers[i].strip())) {</span>
-<span class="fc" id="L719">        return false;</span>
+<span class="fc bfc" id="L767" title="All 2 branches covered.">    for (int i = 0; i &lt; expectedHeaders.length; i++) {</span>
+<span class="fc bfc" id="L768" title="All 2 branches covered.">      if (!expectedHeaders[i].equalsIgnoreCase(headers[i].strip())) {</span>
+<span class="fc" id="L769">        return false;</span>
       }
     }
-<span class="fc" id="L722">    return true;</span>
+<span class="fc" id="L772">    return true;</span>
   }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>
