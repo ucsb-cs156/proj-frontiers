@@ -1,0 +1,5 @@
+import{n as e}from"./rolldown-runtime-DkW27tQK.js";import{t}from"./react-Q1GcV6wX.js";import{t as n}from"./jsx-runtime-DeHZSEgm.js";import{n as r,t as i}from"./SlackMissingMembersTable-BjnIX1Fn.js";import{n as a,t as o}from"./slackFixtures-BDNF0e9j.js";var s,c,l,u,d,f;function p(){return(p=e((()=>{t(),r(),o(),s=n(),c={title:`components/Slack/SlackMissingMembersTable`,component:i},l=e=>(0,s.jsx)(i,{...e}),u=l.bind({}),u.args={members:[]},d=l.bind({}),d.args={members:a.threeMissingMembers},f=[`Empty`,`ThreeMissingMembers`],u.parameters={...u.parameters,docs:{...u.parameters?.docs,source:{originalSource:`args => {
+  return <SlackMissingMembersTable {...args} />;
+}`,...u.parameters?.docs?.source}}},d.parameters={...d.parameters,docs:{...d.parameters?.docs,source:{originalSource:`args => {
+  return <SlackMissingMembersTable {...args} />;
+}`,...d.parameters?.docs?.source}}}})))()}p();export{u as Empty,d as ThreeMissingMembers,f as __namedExportsOrder,c as default};

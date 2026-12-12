@@ -1,0 +1,5 @@
+import{n as e}from"./rolldown-runtime-DkW27tQK.js";import{t}from"./react-Q1GcV6wX.js";import{t as n}from"./jsx-runtime-DeHZSEgm.js";import{f as r,l as i,n as a,t as o}from"./newAssignmentsFixtures-CNN2iXo6.js";import{n as s,t as c}from"./NewTeamAssignmentForm-BUyi8aB9.js";var l,u,d,f,p,m,h;function g(){return(g=e((()=>{t(),s(),r(),o(),l=n(),u={title:`components/NewAssignments/NewTeamAssignmentForm`,component:c},d=e=>(0,l.jsx)(c,{...e}),f=e=>{console.log(`Submit was clicked with data: `,e),window.alert(`Submit was clicked with data: `+JSON.stringify(e))},p=d.bind({}),p.args={buttonLabel:`Create`,submitAction:f},m=d.bind({}),m.args={initialContents:i(a.threeAssignments[2]),buttonLabel:`Update`,submitAction:f},h=[`Create`,`Update`],p.parameters={...p.parameters,docs:{...p.parameters?.docs,source:{originalSource:`args => {
+  return <NewTeamAssignmentForm {...args} />;
+}`,...p.parameters?.docs?.source}}},m.parameters={...m.parameters,docs:{...m.parameters?.docs,source:{originalSource:`args => {
+  return <NewTeamAssignmentForm {...args} />;
+}`,...m.parameters?.docs?.source}}}})))()}g();export{p as Create,m as Update,h as __namedExportsOrder,u as default};

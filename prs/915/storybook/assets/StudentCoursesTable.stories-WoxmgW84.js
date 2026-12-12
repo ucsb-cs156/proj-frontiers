@@ -1,0 +1,9 @@
+import{n as e}from"./rolldown-runtime-DkW27tQK.js";import{c as t,s as n}from"./cookieStore-Dm3dKRj7.js";import{n as r,t as i}from"./http-qU44F79g.js";import{t as a}from"./jsx-runtime-DeHZSEgm.js";import{I as o,L as s}from"./query-3DVxnQPj.js";import{l as c,u as l}from"./iframe-ypSI1zmb.js";import{n as u,t as d}from"./systemInfoFixtures-CqcXGIiM.js";import{i as f,n as p}from"./currentUserFixtures-CwZ841cI.js";import{n as m,t as h}from"./coursesFixtures-DvxoBbYq.js";import{n as g,t as _}from"./StudentCoursesTable-CJebFv1R.js";var v,y,b,x,S,C,w;function T(){return(T=e((()=>{l(),s(),g(),r(),t(),f(),d(),m(),v=a(),y={title:`components/Courses/StudentCoursesTable`,component:_},b=({children:e})=>{let t=new c({defaultOptions:{queries:{retry:!1,cacheTime:0}}});return(0,v.jsx)(o,{client:t,children:e})},x=({args:e})=>(0,v.jsx)(b,{children:(0,v.jsx)(_,{...e})}),S=x.bind({}),S.args={testId:`CoursesTable`},S.parameters={msw:{handlers:[i.get(`/api/currentUser`,()=>n.json(p.userOnly)),i.get(`/api/systemInfo`,()=>n.json(u.showingNeither)),i.get(`/api/courses/list`,()=>n.json(h.oneRosterStudentWithEachStatus)),i.put(`/api/rosterstudents/joinCourse`,()=>n.json(`Joining course successful`,{status:202}))]}},C=x.bind({}),C.args={testId:`CoursesTable`},C.parameters={msw:{handlers:[i.get(`/api/currentUser`,()=>n.json(p.userOnly)),i.get(`/api/systemInfo`,()=>n.json(u.showingNeither)),i.get(`/api/courses/list`,()=>n.json([]))]}},w=[`Default`,`WithNoCourses`],S.parameters={...S.parameters,docs:{...S.parameters?.docs,source:{originalSource:`({
+  args
+}) => <QueryWrapper>
+    <StudentCoursesTable {...args} />
+  </QueryWrapper>`,...S.parameters?.docs?.source}}},C.parameters={...C.parameters,docs:{...C.parameters?.docs,source:{originalSource:`({
+  args
+}) => <QueryWrapper>
+    <StudentCoursesTable {...args} />
+  </QueryWrapper>`,...C.parameters?.docs?.source}}}})))()}T();export{S as Default,C as WithNoCourses,w as __namedExportsOrder,y as default};
