@@ -12,12 +12,14 @@ export const COURSE_TABS = [
   "sections",
   "assignments",
   "new-assignments",
+  "emails",
   "jobs",
   "downloads",
   "dokku",
   "slack",
   "api-keys",
   "edudora",
+  "catme",
   "settings",
 ];
 
