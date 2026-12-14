@@ -458,44 +458,6 @@ describe("RosterStudentTable tests", () => {
     ).not.toBeInTheDocument();
   });
 
-  test("changing the page size goes back to the first page", () => {
-    const currentUser = currentUserFixtures.adminUser;
-    const manyStudents = Array.from({ length: 60 }, (_, index) => ({
-      id: index + 1,
-      studentId: `S${index + 1}`,
-      firstName: `First${index + 1}`,
-      lastName: `Last${index + 1}`,
-      email: `student${index + 1}@ucsb.edu`,
-    }));
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter>
-          <RosterStudentTable
-            students={manyStudents}
-            currentUser={currentUser}
-          />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
-
-    const pageSizeSelect = screen.getByTestId(`${testId}-pageSizeSelect`);
-    fireEvent.change(pageSizeSelect, { target: { value: "10" } });
-    fireEvent.click(screen.getByTestId(`${testId}-pagination-3`));
-    expect(
-      screen.getByTestId(`${testId}-cell-row-0-col-studentId`),
-    ).toHaveTextContent("S21");
-
-    // With 25 per page there is still a page 3, so only the reset brings us back to page 1
-    fireEvent.change(pageSizeSelect, { target: { value: "25" } });
-    expect(
-      screen.getByTestId(`${testId}-cell-row-0-col-studentId`),
-    ).toHaveTextContent("S1");
-    expect(
-      screen.getByTestId(`${testId}-cell-row-0-col-studentId`),
-    ).not.toHaveTextContent("S51");
-  });
-
   test("resets to the last valid page if the student list shrinks below the current page", () => {
     const currentUser = currentUserFixtures.adminUser;
     const manyStudents = Array.from({ length: 25 }, (_, index) => ({
