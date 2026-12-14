@@ -10,52 +10,53 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Single place for everything that must happen when a student is dropped from a course. Currently
- * this removes the student from all teams.
+ * Single place for everything that must happen when a student is dropped from a course, whether by
+ * a roster upload, a Canvas sync, or an instructor deleting them by hand. Currently this removes
+ * the student from all teams.
  */
 @Service
 public class StudentDropService {
 
   private final TeamMemberRepository teamMemberRepository;
 
-<span class="fc" id="L21">  public StudentDropService(TeamMemberRepository teamMemberRepository) {</span>
-<span class="fc" id="L22">    this.teamMemberRepository = teamMemberRepository;</span>
-<span class="fc" id="L23">  }</span>
+<span class="fc" id="L22">  public StudentDropService(TeamMemberRepository teamMemberRepository) {</span>
+<span class="fc" id="L23">    this.teamMemberRepository = teamMemberRepository;</span>
+<span class="fc" id="L24">  }</span>
 
   @Transactional
   public void handleStudentsDropped(Collection&lt;RosterStudent&gt; students) {
-<span class="fc bfc" id="L27" title="All 2 branches covered.">    for (RosterStudent student : students) {</span>
-<span class="fc" id="L28">      handleStudentDropped(student);</span>
-<span class="fc" id="L29">    }</span>
-<span class="fc" id="L30">  }</span>
+<span class="fc bfc" id="L28" title="All 2 branches covered.">    for (RosterStudent student : students) {</span>
+<span class="fc" id="L29">      handleStudentDropped(student);</span>
+<span class="fc" id="L30">    }</span>
+<span class="fc" id="L31">  }</span>
 
   @Transactional
   public void handleStudentDropped(RosterStudent student) {
-<span class="fc" id="L34">    removeFromTeams(student);</span>
-<span class="fc" id="L35">  }</span>
+<span class="fc" id="L35">    removeFromTeams(student);</span>
+<span class="fc" id="L36">  }</span>
 
   private void removeFromTeams(RosterStudent student) {
-<span class="fc bfc" id="L38" title="All 2 branches covered.">    if (student.getTeamMembers() == null) {</span>
-<span class="fc" id="L39">      return;</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">    if (student.getTeamMembers() == null) {</span>
+<span class="fc" id="L40">      return;</span>
     }
-<span class="fc" id="L41">    List&lt;TeamMember&gt; memberships = new ArrayList&lt;&gt;(student.getTeamMembers());</span>
-<span class="fc bfc" id="L42" title="All 2 branches covered.">    for (TeamMember membership : memberships) {</span>
+<span class="fc" id="L42">    List&lt;TeamMember&gt; memberships = new ArrayList&lt;&gt;(student.getTeamMembers());</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">    for (TeamMember membership : memberships) {</span>
       // Delete through the persistent (managed) copy, removing it from its managed parents first.
       // The parents' collections cascade, so otherwise Hibernate re-saves the deleted row.
-<span class="fc" id="L45">      teamMemberRepository</span>
-<span class="fc" id="L46">          .findById(membership.getId())</span>
-<span class="fc" id="L47">          .ifPresent(</span>
+<span class="fc" id="L46">      teamMemberRepository</span>
+<span class="fc" id="L47">          .findById(membership.getId())</span>
+<span class="fc" id="L48">          .ifPresent(</span>
               managed -&gt; {
-<span class="fc" id="L49">                managed.getTeam().getTeamMembers().remove(managed);</span>
-<span class="fc" id="L50">                managed.getRosterStudent().getTeamMembers().remove(managed);</span>
-<span class="fc" id="L51">                teamMemberRepository.delete(managed);</span>
-<span class="fc" id="L52">              });</span>
-<span class="fc" id="L53">      membership.getTeam().getTeamMembers().remove(membership);</span>
-<span class="fc" id="L54">    }</span>
+<span class="fc" id="L50">                managed.getTeam().getTeamMembers().remove(managed);</span>
+<span class="fc" id="L51">                managed.getRosterStudent().getTeamMembers().remove(managed);</span>
+<span class="fc" id="L52">                teamMemberRepository.delete(managed);</span>
+<span class="fc" id="L53">              });</span>
+<span class="fc" id="L54">      membership.getTeam().getTeamMembers().remove(membership);</span>
+<span class="fc" id="L55">    }</span>
     // Replace the list instead of removing from it: a loaded Hibernate collection keeps a snapshot
     // of its old contents, and merging a detached student whose snapshot still lists the deleted
     // memberships fails with &quot;Unable to find TeamMember&quot;.
-<span class="fc" id="L58">    student.setTeamMembers(new ArrayList&lt;&gt;());</span>
-<span class="fc" id="L59">  }</span>
+<span class="fc" id="L59">    student.setTeamMembers(new ArrayList&lt;&gt;());</span>
+<span class="fc" id="L60">  }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

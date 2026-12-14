@@ -119,7 +119,7 @@ frontiers,edu.ucsb.cs156.frontiers.controllers,CoursesController.StaffCoursesDTO
 frontiers,edu.ucsb.cs156.frontiers.controllers,DokkuAccountTranslationsController,0,161,0,4,0,37,0,13,0,11
 frontiers,edu.ucsb.cs156.frontiers.controllers,AssignmentsController,0,350,0,28,0,89,0,30,0,16
 frontiers,edu.ucsb.cs156.frontiers.controllers,TeamsController.TeamMemberStatus,0,21,0,0,0,4,0,1,0,1
-frontiers,edu.ucsb.cs156.frontiers.controllers,RosterStudentsController,0,717,0,84,0,185,0,67,0,25
+frontiers,edu.ucsb.cs156.frontiers.controllers,RosterStudentsController,0,703,0,82,0,179,0,65,0,24
 frontiers,edu.ucsb.cs156.frontiers.controllers,DokkuTeamHostsController.TeamHostUpdate,0,9,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.controllers,CSVDownloadsController,0,556,0,10,0,104,0,24,0,19
 frontiers,edu.ucsb.cs156.frontiers.controllers,CoursesController.EmailFormats,0,15,0,0,0,3,0,1,0,1
