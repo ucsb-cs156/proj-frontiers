@@ -171,6 +171,39 @@ public class CourseStaffControllerTests extends ControllerTestCase {
     assertEquals("Gaucho", cs1.getLastName());
   }
 
+  /**
+   * Test that posting a staff member whose email is already in the course, in any letter case,
+   * returns 409
+   */
+  @Test
+  @WithMockUser(roles = {"ADMIN"})
+  public void testPostCourseStaffDuplicateEmailReturnsConflict() throws Exception {
+    when(courseRepository.findById(1L)).thenReturn(Optional.of(course1));
+    when(courseStaffRepository.existsByCourseAndEmailIgnoreCase(course1, "CGaucho@Example.org"))
+        .thenReturn(true);
+
+    MvcResult response =
+        mockMvc
+            .perform(
+                post("/api/coursestaff/post")
+                    .with(csrf())
+                    .param("firstName", "Chris")
+                    .param("lastName", "Gaucho")
+                    .param("email", "  CGaucho@Example.org  ")
+                    .param("courseId", "1"))
+            .andExpect(status().isConflict())
+            .andReturn();
+
+    assertEquals(
+        Map.of(
+            "message",
+            "CGaucho@Example.org is already on this course's staff. "
+                + "Enter a different email address to add another staff member."),
+        responseToJson(response));
+    verify(courseStaffRepository, never()).save(any());
+    verifyNoInteractions(updateUserService);
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"USER", "INSTRUCTOR"})
   public void users_without_course_permissions_cannot_add_staff(String role) throws Exception {

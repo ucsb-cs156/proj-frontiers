@@ -16,7 +16,6 @@ import edu.ucsb.cs156.frontiers.services.CourseStaffCsvImportService;
 import edu.ucsb.cs156.frontiers.services.CurrentUserService;
 import edu.ucsb.cs156.frontiers.services.UpdateUserService;
 import java.nio.charset.StandardCharsets;
-import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -85,9 +84,9 @@ class CourseStaffCsvImportDatabaseTests {
 
     // Simulate another request inserting between the precheck and save. The insert itself and
     // subsequent lookup use the real database, so this proves recovery after an actual rollback.
-    doReturn(Optional.empty(), Optional.of(existing))
+    doReturn(false)
         .when(staffRepository)
-        .findByEmailAndCourse("existing@example.com", course);
+        .existsByCourseAndEmailIgnoreCase(course, "existing@example.com");
 
     var result =
         upload(
@@ -123,7 +122,7 @@ class CourseStaffCsvImportDatabaseTests {
   }
 
   @Test
-  void duplicates_within_a_file_are_rejected_but_other_courses_and_case_distinct_emails_work() {
+  void duplicates_are_rejected_in_any_letter_case_but_other_courses_work() {
     Course first = courseRepository.save(Course.builder().courseName("First course").build());
     Course second = courseRepository.save(Course.builder().courseName("Second course").build());
     var result =
@@ -133,21 +132,25 @@ class CourseStaffCsvImportDatabaseTests {
         firstName,lastName,email
         First,Staff, staff@example.com
         Duplicate,Staff,staff@example.com
-        Case,Distinct,Staff@example.com
+        Case,Duplicate,Staff@example.com
+        Second,Staff,second@example.com
         """);
     assertEquals(2, result.count());
-    assertEquals(1, result.errors().size());
+    assertEquals(2, result.errors().size());
     assertEquals("Email is repeated in this CSV file.", result.errors().get(0).message());
     assertEquals(3, result.errors().get(0).row());
+    assertEquals("Email is repeated in this CSV file.", result.errors().get(1).message());
+    assertEquals(4, result.errors().get(1).row());
 
     var otherCourse = upload(second, "firstName,lastName,email\nOther,Course,staff@example.com\n");
     assertEquals(1, otherCourse.count());
     assertTrue(otherCourse.errors().isEmpty());
     assertEquals(3, staffRepository.count());
 
-    var retry = upload(first, "firstName,lastName,email\nChanged,Name,staff@example.com\n");
+    var retry = upload(first, "firstName,lastName,email\nChanged,Name,STAFF@example.com\n");
     assertEquals(0, retry.count());
     assertEquals(1, retry.errors().size());
+    assertEquals("Email is already on this course's staff.", retry.errors().get(0).message());
     assertEquals(
         "First",
         staffRepository

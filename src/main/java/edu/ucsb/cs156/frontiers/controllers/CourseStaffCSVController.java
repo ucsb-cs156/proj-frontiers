@@ -20,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,7 +51,8 @@ public class CourseStaffCSVController extends ApiController {
       description =
           "Imports valid rows and returns count plus row-specific errors. CSV row numbers include"
               + " the header as row 1. Empty files, invalid headers, and malformed CSV return 400"
-              + " without importing any rows.")
+              + " without importing any rows. An email that is already on the course's staff, or is"
+              + " repeated in the file, is an error, ignoring upper and lower case.")
   @PreAuthorize("@CourseSecurity.hasInstructorPermissions(#root, #courseId)")
   @PostMapping(
       value = "/upload/csv",
@@ -94,11 +96,11 @@ public class CourseStaffCSVController extends ApiController {
         errors.add(new RowError(index + 1, email, error));
         continue;
       }
-      if (!seenEmails.add(email)) {
+      if (!seenEmails.add(email.toLowerCase(Locale.ROOT))) {
         errors.add(new RowError(index + 1, email, "Email is repeated in this CSV file."));
         continue;
       }
-      if (courseStaffRepository.findByEmailAndCourse(email, course).isPresent()) {
+      if (courseStaffRepository.existsByCourseAndEmailIgnoreCase(course, email)) {
         errors.add(new RowError(index + 1, email, "Email is already on this course's staff."));
         continue;
       }

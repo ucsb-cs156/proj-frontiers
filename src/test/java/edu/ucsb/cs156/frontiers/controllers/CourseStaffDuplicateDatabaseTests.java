@@ -87,15 +87,15 @@ class CourseStaffDuplicateDatabaseTests {
     var other =
         controller.postCourseStaff("Other", "Course", "staff@example.com", otherCourse.getId());
     var differentCase =
-        controller.postCourseStaff("Case", "Distinct", "Staff@example.com", course.getId());
+        controller.postCourseStaff("Case", "Duplicate", "Staff@example.com", course.getId());
 
     assertEquals(HttpStatus.OK, retry.getStatusCode());
     assertEquals(HttpStatus.OK, other.getStatusCode());
-    assertEquals(HttpStatus.OK, differentCase.getStatusCode());
-    assertEquals(4, staffRepository.count());
+    assertEquals(HttpStatus.CONFLICT, differentCase.getStatusCode());
+    assertEquals(3, staffRepository.count());
     assertTrue(staffRepository.findByEmailAndCourse("new@example.com", course).isPresent());
     assertTrue(staffRepository.findByEmailAndCourse("staff@example.com", otherCourse).isPresent());
-    assertTrue(staffRepository.findByEmailAndCourse("Staff@example.com", course).isPresent());
-    verify(updateUserService, times(3)).attachUserToCourseStaff(any(CourseStaff.class));
+    assertTrue(staffRepository.findByEmailAndCourse("Staff@example.com", course).isEmpty());
+    verify(updateUserService, times(2)).attachUserToCourseStaff(any(CourseStaff.class));
   }
 }
