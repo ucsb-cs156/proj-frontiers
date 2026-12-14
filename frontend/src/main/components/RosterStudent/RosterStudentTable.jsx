@@ -106,7 +106,10 @@ export default function RosterStudentTable({
   const editMutation = useBackendMutation(
     cellToAxiosParamsEdit,
     { onSuccess: onEditSuccess },
-    [`/api/rosterstudents/course/${courseId}`],
+    [
+      `/api/rosterstudents/course/${courseId}`,
+      `/api/teams/all?courseId=${courseId}`,
+    ],
   );
 
   const editCallback = (cell) => {

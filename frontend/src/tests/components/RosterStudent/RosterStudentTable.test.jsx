@@ -232,6 +232,7 @@ describe("RosterStudentTable tests", () => {
       ["/api/rosterstudents/course/7"],
       rosterStudentFixtures.threeStudents,
     );
+    queryClientSpecific.setQueryData(["/api/teams/all?courseId=7"], []);
     queryClientSpecific.setQueryData(["mock queryData"], null);
     axiosMock.onPut("/api/rosterstudents/update").reply(200);
     render(
@@ -274,6 +275,11 @@ describe("RosterStudentTable tests", () => {
     expect(mockToast).toBeCalledWith("Student updated successfully.");
     expect(
       queryClientSpecific.getQueryState(["/api/rosterstudents/course/7"])
+        .isInvalidated,
+    ).toBe(true);
+    // the Teams tab shows the names of the team members
+    expect(
+      queryClientSpecific.getQueryState(["/api/teams/all?courseId=7"])
         .isInvalidated,
     ).toBe(true);
     expect(
