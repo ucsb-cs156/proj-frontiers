@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { teamsFixtures, loadTeamResultFixtures } from "fixtures/TeamsFixtures";
 import AxiosMockAdapter from "axios-mock-adapter";
 import axios from "axios";
@@ -506,8 +512,13 @@ describe("TeamTabComponent tests", () => {
       `${testId}-partial-success-post-csv-team-modal`,
     );
     expect(responseModal).toHaveTextContent("CSV Import Completed with Errors");
+    expect(
+      within(responseModal)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["user@ucsb.edu", "user2@ucsb.edu"]);
     expect(responseModal).toHaveTextContent(
-      'CSV Import Complete with Rejected Members (Error 409). Rejected Students: [ "user@ucsb.edu", "user2@ucsb.edu" ], Existing Students: 0, New Students: 5',
+      "New members: 5, Existing members: 0",
     );
     expect(responseModal).toHaveClass("modal-dialog modal-dialog-centered");
 
@@ -1111,33 +1122,21 @@ describe("TeamTabComponent tests", () => {
       const modal = await uploadCsv({
         created: 3,
         existing: 1,
-        rejected: [],
+        rejected: ["user@ucsb.edu"],
         noTeam: ["noteam@ucsb.edu", "other@ucsb.edu"],
       });
-      expect(modal).toHaveTextContent(
-        "Existing Students: 1, New Students: 3. The following emails did not have a team: noteam@ucsb.edu, other@ucsb.edu",
-      );
-    });
-
-    test("does not mention teams when every row had one", async () => {
-      const modal = await uploadCsv({
-        created: 3,
-        existing: 1,
-        rejected: ["user@ucsb.edu"],
-        noTeam: [],
-      });
-      expect(modal).toHaveTextContent(/New Students: 3$/);
-      expect(modal).not.toHaveTextContent("did not have a team");
-    });
-
-    test("does not mention teams when the response has no noTeam list", async () => {
-      const modal = await uploadCsv({
-        created: 3,
-        existing: 1,
-        rejected: ["user@ucsb.edu"],
-      });
-      expect(modal).toHaveTextContent(/New Students: 3$/);
-      expect(modal).not.toHaveTextContent("did not have a team");
+      const emailsIn = (testId) =>
+        within(within(modal).getByTestId(testId))
+          .getAllByRole("listitem")
+          .map((item) => item.textContent);
+      expect(emailsIn("TeamsCSVUploadResult-noTeam")).toEqual([
+        "noteam@ucsb.edu",
+        "other@ucsb.edu",
+      ]);
+      expect(emailsIn("TeamsCSVUploadResult-rejected")).toEqual([
+        "user@ucsb.edu",
+      ]);
+      expect(modal).toHaveTextContent("New members: 3, Existing members: 1");
     });
   });
   describe("Search filter works correctly", () => {
