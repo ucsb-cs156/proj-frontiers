@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-DkW27tQK.js";function t(e){return{url:`/api/rosterstudents/delete`,method:`DELETE`,params:{id:e.id,removeFromOrg:e.removeFromOrg}}}function n(){return(n=e((()=>{})))()}export{n,t};
