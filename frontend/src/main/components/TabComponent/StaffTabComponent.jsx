@@ -186,29 +186,14 @@ export default function StaffTabComponent({
               >
                 Upload Staff CSV
               </Button>
-              <OverlayTrigger
+              <CsvHelpIcon
+                tooltipId="csv-help-tooltip"
                 placement="right"
-                overlay={
-                  <Tooltip id="csv-help-tooltip">
-                    Staff CSV Upload Format Help
-                  </Tooltip>
-                }
+                onClick={openCsvHelp}
+                testId={`${testIdPrefix}-csv-info-icon`}
               >
-                <BsInfoCircle
-                  onClick={openCsvHelp}
-                  style={{
-                    position: "absolute",
-                    top: "50%",
-                    right: "0.75rem",
-                    transform: "translateY(-50%)",
-                    color: "#fff",
-                    cursor: "pointer",
-                    fontSize: "0.9rem",
-                    userSelect: "none",
-                  }}
-                  data-testid={`${testIdPrefix}-csv-info-icon`}
-                />
-              </OverlayTrigger>
+                Staff CSV Upload Format Help
+              </CsvHelpIcon>
             </div>
           </Col>
           <Col>
@@ -229,29 +214,15 @@ export default function StaffTabComponent({
               >
                 Download Staff CSV
               </Button>
-              <OverlayTrigger
-                placement="right"
-                overlay={
-                  <Tooltip id="download-csv-help-tooltip">
-                    Staff CSV Download Format Help
-                  </Tooltip>
-                }
+              {/* the button is at the right edge of the page, so the tooltip opens to the left */}
+              <CsvHelpIcon
+                tooltipId="csv-download-help-tooltip"
+                placement="left"
+                onClick={openCsvHelp}
+                testId={`${testIdPrefix}-download-csv-info-icon`}
               >
-                <BsInfoCircle
-                  onClick={openCsvHelp}
-                  style={{
-                    position: "absolute",
-                    top: "50%",
-                    right: "0.75rem",
-                    transform: "translateY(-50%)",
-                    color: "#fff",
-                    cursor: "pointer",
-                    fontSize: "0.9rem",
-                    userSelect: "none",
-                  }}
-                  data-testid={`${testIdPrefix}-download-csv-info-icon`}
-                />
-              </OverlayTrigger>
+                Staff CSV Download Format Help (same format as upload)
+              </CsvHelpIcon>
             </div>
           </Col>
         </Row>
@@ -304,5 +275,34 @@ export default function StaffTabComponent({
         testIdPrefix={`${testIdPrefix}-StaffEmailsCard`}
       />
     </div>
+  );
+}
+
+/**
+ * An info icon placed over the right end of a CSV button; hovering shows the
+ * tooltip given as children on the given side of the icon, and clicking calls
+ * onClick (which opens the CSV help page).
+ */
+function CsvHelpIcon({ tooltipId, placement, onClick, testId, children }) {
+  return (
+    <OverlayTrigger
+      placement={placement}
+      overlay={<Tooltip id={tooltipId}>{children}</Tooltip>}
+    >
+      <BsInfoCircle
+        onClick={onClick}
+        style={{
+          position: "absolute",
+          top: "50%",
+          right: "0.75rem",
+          transform: "translateY(-50%)",
+          color: "#fff",
+          cursor: "pointer",
+          fontSize: "0.9rem",
+          userSelect: "none",
+        }}
+        data-testid={testId}
+      />
+    </OverlayTrigger>
   );
 }

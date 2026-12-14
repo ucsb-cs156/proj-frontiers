@@ -1041,6 +1041,47 @@ describe("StaffTabComponent Tests", () => {
     );
   });
 
+  test("the Download Staff CSV help icon has a tooltip", async () => {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <StaffTabComponent
+          courseId={7}
+          testIdPrefix={testId}
+          currentUser={currentUserFixtures.instructorUser}
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.mouseOver(
+      await screen.findByTestId(`${testId}-download-csv-info-icon`),
+    );
+    const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip).toHaveAttribute("id", "csv-download-help-tooltip");
+    // the button is at the right edge of the page, so the tooltip is on the left
+    expect(tooltip).toHaveClass("bs-tooltip-start");
+    expect(tooltip).toHaveTextContent(
+      "Staff CSV Download Format Help (same format as upload)",
+    );
+  });
+
+  test("the Upload Staff CSV help icon has a tooltip", async () => {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <StaffTabComponent
+          courseId={7}
+          testIdPrefix={testId}
+          currentUser={currentUserFixtures.instructorUser}
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.mouseOver(await screen.findByTestId(`${testId}-csv-info-icon`));
+    const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip).toHaveAttribute("id", "csv-help-tooltip");
+    expect(tooltip).toHaveClass("bs-tooltip-end");
+    expect(tooltip).toHaveTextContent("Staff CSV Upload Format Help");
+  });
+
   test("Download Staff CSV button is enabled and triggers download on click", async () => {
     const download = vi.fn();
     window.open = (a, b) => download(a, b);
