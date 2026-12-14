@@ -1,0 +1,5 @@
+import{n as e}from"./rolldown-runtime-DkW27tQK.js";import{t}from"./jsx-runtime-DeHZSEgm.js";import{n,t as r}from"./Container-BNJuMtut.js";import{n as i,t as a}from"./OnboardingGithubSignInComponent-D9iia5VI.js";var o,s,c,l,u,d,f;function p(){return(p=e((()=>{i(),n(),o=t(),{fn:s}=__STORYBOOK_MODULE_TEST__,c={title:`components/Onboarding/OnboardingGithubSignInComponent`,component:a},l=e=>(0,o.jsx)(r,{children:(0,o.jsx)(a,{...e})}),u=l.bind({}),d=l.bind({}),d.args={onSignIn:s()},f=[`Default`,`Preview`],u.parameters={...u.parameters,docs:{...u.parameters?.docs,source:{originalSource:`args => <Container>
+    <OnboardingGithubSignInComponent {...args} />
+  </Container>`,...u.parameters?.docs?.source}}},d.parameters={...d.parameters,docs:{...d.parameters?.docs,source:{originalSource:`args => <Container>
+    <OnboardingGithubSignInComponent {...args} />
+  </Container>`,...d.parameters?.docs?.source}}}})))()}p();export{u as Default,d as Preview,f as __namedExportsOrder,c as default};
