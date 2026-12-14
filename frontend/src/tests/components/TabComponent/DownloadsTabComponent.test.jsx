@@ -84,30 +84,60 @@ describe("DownloadsTabComponent tests", () => {
     consoleSpy.mockRestore();
   });
 
-  test("Download Teams CSV button opens the teams csv", async () => {
-    const download = vi.fn();
-    window.open = (a, b) => download(a, b);
+  test("Formatted teams CSV section renders correctly", async () => {
     const client = new QueryClient();
     render(
       <QueryClientProvider client={client}>
         <DownloadsTabComponent
-          courseId={coursesFixtures.severalCourses[0].id}
+          courseId={7}
           testIdPrefix="InstructorCourseShowPage"
         />
       </QueryClientProvider>,
     );
 
-    const teamsButton = await screen.findByTestId(
-      "InstructorCourseShowPage-btn-download-teams-csv",
+    const header = await screen.findByTestId(
+      "InstructorCourseShowPage-downloads-teams-header",
     );
-    expect(teamsButton).toHaveClass("ms-2");
-    fireEvent.click(screen.getByText("Download Teams CSV"));
+    expect(header).toHaveTextContent("Teams");
+    expect(header).toHaveClass("mt-4");
+    expect(
+      screen.getByTestId(
+        "InstructorCourseShowPage-downloads-teams-description",
+      ),
+    ).toHaveTextContent(
+      "Every student's name and team, listed first by name and then by team, in side-by-side columns. Imported into Google Sheets, it only needs some formatting and splitting into two tabs to become a team sheet.",
+    );
+    const button = screen.getByTestId(
+      "InstructorCourseShowPage-btn-download-formatted-teams-csv",
+    );
+    expect(button).toHaveTextContent("Download Formatted Teams CSV");
+    expect(button).toHaveClass("btn-primary");
+  });
 
-    await waitFor(() => expect(download).toBeCalled());
-    expect(download).toBeCalledWith(
-      "/api/csv/nameandteam?courseId=1",
+  test("Formatted teams CSV button opens the download for this course", async () => {
+    const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
+    const client = new QueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <DownloadsTabComponent
+          courseId={7}
+          testIdPrefix="InstructorCourseShowPage"
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(
+      await screen.findByTestId(
+        "InstructorCourseShowPage-btn-download-formatted-teams-csv",
+      ),
+    );
+
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(openSpy).toHaveBeenCalledWith(
+      "/api/csv/nameandteam?courseId=7",
       "_blank",
     );
     expect(mockToast).not.toHaveBeenCalled();
+    openSpy.mockRestore();
   });
 });
