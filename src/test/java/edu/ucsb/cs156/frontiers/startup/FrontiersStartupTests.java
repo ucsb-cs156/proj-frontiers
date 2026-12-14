@@ -95,6 +95,25 @@ class FrontiersStartupTests {
   }
 
   @Test
+  void test_AlwaysRunOnStartup_adds_instructors_even_when_saving_admins_fails() {
+    frontiersStartup.webhookSecret = "valid_secret_123";
+    doThrow(new RuntimeException("Simulated error")).when(adminRepository).save(any(Admin.class));
+
+    frontiersStartup.alwaysRunOnStartup();
+
+    verify(instructorStaffService).ensureAllInstructorsAreStaff();
+  }
+
+  @Test
+  void test_AlwaysRunOnStartup_does_not_add_instructors_when_webhook_secret_is_invalid() {
+    frontiersStartup.webhookSecret = "short";
+
+    assertThrows(IllegalStateException.class, () -> frontiersStartup.alwaysRunOnStartup());
+
+    verifyNoInteractions(instructorStaffService);
+  }
+
+  @Test
   void test_AlwaysRunOnStartup_handles_instructor_staff_exception() {
     frontiersStartup.webhookSecret = "valid_secret_123";
     doThrow(new RuntimeException("Simulated error"))

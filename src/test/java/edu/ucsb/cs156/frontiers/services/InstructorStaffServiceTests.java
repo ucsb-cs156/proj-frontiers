@@ -14,6 +14,9 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -36,7 +39,8 @@ public class InstructorStaffServiceTests {
     Course course =
         Course.builder().id(1L).instructorEmail("prof@ucsb.edu").installationId("123").build();
     User user = User.builder().email("prof@ucsb.edu").givenName("Pat").familyName("Prof").build();
-    when(courseStaffRepository.existsByEmailAndCourse("prof@ucsb.edu", course)).thenReturn(false);
+    when(courseStaffRepository.existsByCourseAndEmailIgnoreCase(course, "prof@ucsb.edu"))
+        .thenReturn(false);
     when(userRepository.findByEmail("prof@ucsb.edu")).thenReturn(Optional.of(user));
 
     instructorStaffService.ensureInstructorIsStaff(course);
@@ -55,7 +59,8 @@ public class InstructorStaffServiceTests {
   @Test
   public void addsInstructorWithBlankNamesWhenUserHasNotLoggedInAndCourseNotSetUp() {
     Course course = Course.builder().id(1L).instructorEmail("prof@ucsb.edu").build();
-    when(courseStaffRepository.existsByEmailAndCourse("prof@ucsb.edu", course)).thenReturn(false);
+    when(courseStaffRepository.existsByCourseAndEmailIgnoreCase(course, "prof@ucsb.edu"))
+        .thenReturn(false);
     when(userRepository.findByEmail("prof@ucsb.edu")).thenReturn(Optional.empty());
 
     instructorStaffService.ensureInstructorIsStaff(course);
@@ -72,7 +77,8 @@ public class InstructorStaffServiceTests {
   @Test
   public void doesNothingWhenInstructorIsAlreadyStaff() {
     Course course = Course.builder().id(1L).instructorEmail("prof@ucsb.edu").build();
-    when(courseStaffRepository.existsByEmailAndCourse("prof@ucsb.edu", course)).thenReturn(true);
+    when(courseStaffRepository.existsByCourseAndEmailIgnoreCase(course, "prof@ucsb.edu"))
+        .thenReturn(true);
 
     instructorStaffService.ensureInstructorIsStaff(course);
 
@@ -80,9 +86,11 @@ public class InstructorStaffServiceTests {
     verifyNoInteractions(userRepository);
   }
 
-  @Test
-  public void doesNothingWhenCourseHasNoInstructorEmail() {
-    Course course = Course.builder().id(1L).build();
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = {"", "   "})
+  public void doesNothingWhenCourseHasNoInstructorEmail(String instructorEmail) {
+    Course course = Course.builder().id(1L).instructorEmail(instructorEmail).build();
 
     instructorStaffService.ensureInstructorIsStaff(course);
 
@@ -95,8 +103,9 @@ public class InstructorStaffServiceTests {
     Course c1 = Course.builder().id(1L).instructorEmail("a@ucsb.edu").build();
     Course c2 = Course.builder().id(2L).instructorEmail("b@ucsb.edu").build();
     when(courseRepository.findAll()).thenReturn(List.of(c1, c2));
-    when(courseStaffRepository.existsByEmailAndCourse("a@ucsb.edu", c1)).thenReturn(true);
-    when(courseStaffRepository.existsByEmailAndCourse("b@ucsb.edu", c2)).thenReturn(false);
+    when(courseStaffRepository.existsByCourseAndEmailIgnoreCase(c1, "a@ucsb.edu")).thenReturn(true);
+    when(courseStaffRepository.existsByCourseAndEmailIgnoreCase(c2, "b@ucsb.edu"))
+        .thenReturn(false);
     when(userRepository.findByEmail("b@ucsb.edu")).thenReturn(Optional.empty());
 
     instructorStaffService.ensureAllInstructorsAreStaff();
@@ -105,5 +114,21 @@ public class InstructorStaffServiceTests {
     verify(courseStaffRepository, times(1)).save(captor.capture());
     assertEquals("b@ucsb.edu", captor.getValue().getEmail());
     assertEquals(c2, captor.getValue().getCourse());
+  }
+
+  @Test
+  public void ensureAllInstructorsAreStaffKeepsGoingWhenOneCourseFails() {
+    Course badCourse = Course.builder().id(1L).instructorEmail("a@ucsb.edu").build();
+    Course goodCourse = Course.builder().id(2L).instructorEmail("b@ucsb.edu").build();
+    when(courseRepository.findAll()).thenReturn(List.of(badCourse, goodCourse));
+    when(courseStaffRepository.existsByCourseAndEmailIgnoreCase(badCourse, "a@ucsb.edu"))
+        .thenThrow(new RuntimeException("Simulated error"));
+
+    assertDoesNotThrow(() -> instructorStaffService.ensureAllInstructorsAreStaff());
+
+    ArgumentCaptor<CourseStaff> captor = ArgumentCaptor.forClass(CourseStaff.class);
+    verify(courseStaffRepository, times(1)).save(captor.capture());
+    assertEquals("b@ucsb.edu", captor.getValue().getEmail());
+    assertEquals(goodCourse, captor.getValue().getCourse());
   }
 }

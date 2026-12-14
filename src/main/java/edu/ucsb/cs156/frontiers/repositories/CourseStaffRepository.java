@@ -36,21 +36,12 @@ public interface CourseStaffRepository extends JpaRepository<CourseStaff, Long> 
    */
   Optional<CourseStaff> findByEmailAndCourse(String email, Course course);
 
-  /**
-   * Returns whether any CourseStaff with the given email exists on the given course. Unlike
-   * findByEmailAndCourse, this is safe when duplicate rows exist.
-   *
-   * @param email email address of the course staff
-   * @param course the course associated with the course staff
-   * @return true if at least one matching row exists
-   */
-  boolean existsByEmailAndCourse(String email, Course course);
-
   Optional<CourseStaff> findByCourseAndGithubLogin(Course course, String githubLogin);
 
   /**
    * This method returns whether a course already has a staff member with a given email, ignoring
-   * the difference between upper and lower case letters.
+   * the difference between upper and lower case letters. Unlike findByEmailAndCourse, this is safe
+   * when several rows match.
    *
    * @param course the course
    * @param email email address to look for
