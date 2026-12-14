@@ -223,7 +223,11 @@ export default function CourseStaffTable({
       id: "Delete",
       cell: ({ cell }) => {
         const cellTestId = `${testIdPrefix}-cell-row-${cell.row.index}-col-Delete`;
-        if (instructorEmail && cell.row.original.email === instructorEmail) {
+        if (
+          instructorEmail &&
+          cell.row.original.email.toLowerCase() ===
+            instructorEmail.toLowerCase()
+        ) {
           return (
             <span data-testid={`${cellTestId}-instructor`}>Instructor</span>
           );

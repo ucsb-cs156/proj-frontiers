@@ -1158,6 +1158,32 @@ public class CourseStaffControllerTests extends ControllerTestCase {
 
   @Test
   @WithInstructorCoursePermissions
+  public void testDeleteCourseStaff_cannotDeleteInstructor_emailInAnotherCase() throws Exception {
+    Course course1 = Course.builder().id(7L).instructorEmail("prof@ucsb.edu").build();
+    CourseStaff instructorStaff =
+        CourseStaff.builder().id(1L).email("Prof@UCSB.edu").course(course1).build();
+    when(courseStaffRepository.findById(eq(1L))).thenReturn(Optional.of(instructorStaff));
+
+    MvcResult response =
+        mockMvc
+            .perform(
+                delete("/api/coursestaff/delete")
+                    .with(csrf())
+                    .param("id", "1")
+                    .param("courseId", "7"))
+            .andExpect(status().isBadRequest())
+            .andReturn();
+
+    verify(courseStaffRepository, never()).delete(any());
+    assertTrue(
+        response
+            .getResponse()
+            .getContentAsString()
+            .contains("you cannot delete the instructor as a staff member"));
+  }
+
+  @Test
+  @WithInstructorCoursePermissions
   public void testDeleteCourseStaff_withGithubLogin_success() throws Exception {
     course1.setOrgName("test-org");
     course1.setInstallationId("12345");
