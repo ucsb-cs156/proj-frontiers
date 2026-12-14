@@ -1,6 +1,6 @@
 {
-  "total": 358,
-  "passes": 254,
+  "total": 361,
+  "passes": 257,
   "notChecked": 0,
   "rules": [
     {
@@ -10,18 +10,8 @@
       "criteria": [
         "1.4.3"
       ],
-      "elements": 108,
+      "elements": 109,
       "stories": 84
-    },
-    {
-      "code": "select-name",
-      "help": "Select element must have an accessible name",
-      "helpUrl": "https://dequeuniversity.com/rules/axe/4.13/select-name?application=axeAPI",
-      "criteria": [
-        "4.1.2"
-      ],
-      "elements": 30,
-      "stories": 16
     },
     {
       "code": "svg-img-alt",
@@ -32,6 +22,16 @@
       ],
       "elements": 19,
       "stories": 16
+    },
+    {
+      "code": "select-name",
+      "help": "Select element must have an accessible name",
+      "helpUrl": "https://dequeuniversity.com/rules/axe/4.13/select-name?application=axeAPI",
+      "criteria": [
+        "4.1.2"
+      ],
+      "elements": 28,
+      "stories": 15
     },
     {
       "code": "link-name",
