@@ -1,0 +1,7 @@
+import{n as e}from"./rolldown-runtime-DkW27tQK.js";import{t}from"./react-Q1GcV6wX.js";import{c as n,s as r}from"./cookieStore-DbJA6w0O.js";import{n as i,t as a}from"./http-Zwpwawt5.js";import{t as o}from"./jsx-runtime-DeHZSEgm.js";import{n as s,t as c}from"./DokkuAdminEmailsCard-C7jYXlnn.js";import{n as l,t as u}from"./dokkuAdminEmailsFixtures-D3_1rHYb.js";var d,f,p,m,h,g,_;function v(){return(v=e((()=>{t(),s(),l(),i(),n(),d=o(),f={title:`components/Dokku/DokkuAdminEmailsCard`,component:c},p=e=>(0,d.jsx)(c,{...e}),m=p.bind({}),m.args={courseId:7},m.parameters={msw:[a.get(`/api/dokku/adminemails`,()=>r.json([],{status:200}))]},h=p.bind({}),h.args={courseId:7},h.parameters={msw:[a.get(`/api/dokku/adminemails`,()=>r.json(u.fourApps,{status:200}))]},g=p.bind({}),g.args={courseId:7},g.parameters={msw:[a.get(`/api/dokku/adminemails`,()=>r.json(u.oneAppWithUnsafeEmails,{status:200}))]},_=[`NoApps`,`FourApps`,`UnsafeEmails`],m.parameters={...m.parameters,docs:{...m.parameters?.docs,source:{originalSource:`args => {
+  return <DokkuAdminEmailsCard {...args} />;
+}`,...m.parameters?.docs?.source}}},h.parameters={...h.parameters,docs:{...h.parameters?.docs,source:{originalSource:`args => {
+  return <DokkuAdminEmailsCard {...args} />;
+}`,...h.parameters?.docs?.source}}},g.parameters={...g.parameters,docs:{...g.parameters?.docs,source:{originalSource:`args => {
+  return <DokkuAdminEmailsCard {...args} />;
+}`,...g.parameters?.docs?.source}}}})))()}v();export{h as FourApps,m as NoApps,g as UnsafeEmails,_ as __namedExportsOrder,f as default};
