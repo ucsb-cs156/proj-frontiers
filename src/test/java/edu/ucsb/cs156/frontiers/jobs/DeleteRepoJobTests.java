@@ -1,6 +1,7 @@
 package edu.ucsb.cs156.frontiers.jobs;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -278,6 +279,7 @@ public class DeleteRepoJobTests {
     verify(repositoryService, never()).deleteRepositoryIfEmpty(any(), any());
     assertTrue(
         jobStarted.getLog().contains("ERROR: Failed to list repositories: GitHub API error"));
+    assertFalse(jobStarted.getLog().contains("repos found"));
     assertTrue(
         jobStarted.getLog().contains("Summary: 0 repos deleted, 0 repos retained, 1 errors"));
   }
@@ -294,11 +296,12 @@ public class DeleteRepoJobTests {
             .build();
     List<GithubRepository> repositories = new ArrayList<>();
     for (int i = 1; i <= repoCount; i++) {
-      repositories.add(new GithubRepository("lab01-student" + i, "test-org/lab01-student" + i));
+      String name = "lab01-student" + i;
+      repositories.add(new GithubRepository(name, "test-org/" + name));
+      when(repositoryService.deleteRepositoryIfEmpty(course, name)).thenReturn(true);
     }
     when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
     when(repositoryService.getRepositoriesMatchingPrefix(course, "lab01")).thenReturn(repositories);
-    when(repositoryService.deleteRepositoryIfEmpty(any(), any())).thenReturn(true);
 
     DeleteRepoJob.Sleeper sleeper = mock(DeleteRepoJob.Sleeper.class);
     DeleteRepoJob job =
@@ -312,6 +315,24 @@ public class DeleteRepoJobTests {
             .build();
     job.accept(ctx);
     return sleeper;
+  }
+
+  @Test
+  public void logs_how_many_repositories_were_found_before_deleting_any() throws Exception {
+    runWithRepos(2, 0);
+    String log = jobStarted.getLog();
+    int found = log.indexOf("2 repos found with prefix lab01");
+    int firstDeleted = log.indexOf("Deleted empty repository: lab01-student1");
+    assertTrue(found >= 0, log);
+    assertTrue(found < firstDeleted, log);
+  }
+
+  @Test
+  public void logs_that_no_repositories_were_found() throws Exception {
+    runWithRepos(0, 0);
+    String log = jobStarted.getLog();
+    assertTrue(log.contains("0 repos found with prefix lab01"), log);
+    assertTrue(log.contains("Summary: 0 repos deleted, 0 repos retained, 0 errors"), log);
   }
 
   @Test
