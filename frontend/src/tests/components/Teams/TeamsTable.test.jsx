@@ -822,89 +822,88 @@ describe("TeamsTable tests", () => {
     );
 
     const header = screen.getByTestId(`${testId}-3-name`).closest("button");
-    expect(header).toHaveAttribute("aria-expanded", "true");
+    expect(header).toHaveAttribute("aria-expanded", "false");
 
     fireEvent.click(screen.getByTestId(`${testId}-3-add-member-button`));
     expect(screen.getByTestId(`${testId}-post-modal`)).toBeInTheDocument();
-    expect(header).toHaveAttribute("aria-expanded", "true");
+    expect(header).toHaveAttribute("aria-expanded", "false");
 
     fireEvent.click(screen.getByTestId(`${testId}-3-delete-button`));
     await waitFor(() => expect(axiosMock.history.delete.length).toBe(1));
-    expect(header).toHaveAttribute("aria-expanded", "true");
+    expect(header).toHaveAttribute("aria-expanded", "false");
 
     // the header itself still toggles
     fireEvent.click(header);
-    expect(header).toHaveAttribute("aria-expanded", "false");
+    expect(header).toHaveAttribute("aria-expanded", "true");
   });
 
-  test("expand all button opens all accordion items", async () => {
-    axiosMock.onGet("/api/rosterstudents/course/12").reply(200, []);
+  test.each([true, false])(
+    "expand all and collapse all work, and keep individual toggles, with instructorView=%s",
+    (instructorView) => {
+      axiosMock.onGet("/api/rosterstudents/course/12").reply(200, []);
+      axiosMock.onGet("/api/coursestaff/course?courseId=12").reply(200, []);
+      const teams = [...teamsFixtures.teams, teamsFixtures.staffTeam];
 
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter>
+            <TeamsTable
+              teams={teams}
+              currentUser={currentUserFixtures.instructorUser}
+              courseId="12"
+              testIdPrefix={testId}
+              instructorView={instructorView}
+            />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+
+      const expandAll = screen.getByTestId(`${testId}-expand-all-button`);
+      const collapseAll = screen.getByTestId(`${testId}-collapse-all-button`);
+      expect(expandAll).toHaveTextContent("Expand All");
+      expect(collapseAll).toHaveTextContent("Collapse All");
+
+      const headers = teams.map((team) =>
+        screen.getByTestId(`${testId}-${team.id}-name`).closest("button"),
+      );
+      const expectAll = (expanded) =>
+        headers.forEach((header) =>
+          expect(header).toHaveAttribute("aria-expanded", expanded),
+        );
+
+      // instructors start with the teams collapsed, students with theirs open
+      expectAll(String(!instructorView));
+
+      fireEvent.click(expandAll);
+      expectAll("true");
+
+      fireEvent.click(headers[0]);
+      expect(headers[0]).toHaveAttribute("aria-expanded", "false");
+      expect(headers[1]).toHaveAttribute("aria-expanded", "true");
+      fireEvent.click(expandAll);
+      expectAll("true");
+
+      fireEvent.click(collapseAll);
+      expectAll("false");
+
+      fireEvent.click(headers[0]);
+      expect(headers[0]).toHaveAttribute("aria-expanded", "true");
+      expect(headers[1]).toHaveAttribute("aria-expanded", "false");
+      fireEvent.click(headers[1]);
+      expect(headers[0]).toHaveAttribute("aria-expanded", "true");
+      expect(headers[1]).toHaveAttribute("aria-expanded", "true");
+    },
+  );
+
+  test("expand/collapse buttons are not shown when there are no teams", () => {
     render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter>
           <TeamsTable
-            teams={teamsFixtures.teams}
+            teams={[]}
             currentUser={currentUserFixtures.instructorUser}
             courseId="12"
             testIdPrefix={testId}
-          />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
-
-    // Collapse all first so we have something to expand
-    fireEvent.click(screen.getByTestId(`${testId}-collapse-all-button`));
-
-    const header3 = screen.getByTestId(`${testId}-3-name`).closest("button");
-    const header4 = screen.getByTestId(`${testId}-4-name`).closest("button");
-    expect(header3).toHaveAttribute("aria-expanded", "false");
-    expect(header4).toHaveAttribute("aria-expanded", "false");
-
-    fireEvent.click(screen.getByTestId(`${testId}-expand-all-button`));
-
-    expect(header3).toHaveAttribute("aria-expanded", "true");
-    expect(header4).toHaveAttribute("aria-expanded", "true");
-  });
-
-  test("collapse all button closes all accordion items", async () => {
-    axiosMock.onGet("/api/rosterstudents/course/12").reply(200, []);
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter>
-          <TeamsTable
-            teams={teamsFixtures.teams}
-            currentUser={currentUserFixtures.instructorUser}
-            courseId="12"
-            testIdPrefix={testId}
-          />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
-
-    // Accordion starts open by default
-    const header3 = screen.getByTestId(`${testId}-3-name`).closest("button");
-    const header4 = screen.getByTestId(`${testId}-4-name`).closest("button");
-    expect(header3).toHaveAttribute("aria-expanded", "true");
-    expect(header4).toHaveAttribute("aria-expanded", "true");
-
-    fireEvent.click(screen.getByTestId(`${testId}-collapse-all-button`));
-
-    expect(header3).toHaveAttribute("aria-expanded", "false");
-    expect(header4).toHaveAttribute("aria-expanded", "false");
-  });
-
-  test("expand/collapse buttons are not shown in student view", async () => {
-    render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter>
-          <TeamsTable
-            teams={teamsFixtures.teams}
-            currentUser={currentUserFixtures.studentUser}
-            courseId="12"
-            testIdPrefix={testId}
-            instructorView={false}
           />
         </MemoryRouter>
       </QueryClientProvider>,
@@ -1005,9 +1004,9 @@ describe("TeamsTable tests", () => {
     test("that is not among the teams changes nothing", () => {
       render(renderTable(teamsFixtures.teams, "999"));
 
-      // every team starts open, as usual
-      expect(headerOf(3)).toHaveAttribute("aria-expanded", "true");
-      expect(headerOf(4)).toHaveAttribute("aria-expanded", "true");
+      // every team starts collapsed, as usual
+      expect(headerOf(3)).toHaveAttribute("aria-expanded", "false");
+      expect(headerOf(4)).toHaveAttribute("aria-expanded", "false");
       expect(screen.getByTestId(`${testId}-3-item`)).toHaveAttribute(
         "class",
         "accordion-item",
@@ -1019,11 +1018,11 @@ describe("TeamsTable tests", () => {
       expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
-    test("is not needed: with none, every team starts open, as usual", () => {
+    test("is not needed: with none, every team starts collapsed, as usual", () => {
       render(renderTable(teamsFixtures.teams, undefined));
 
-      expect(headerOf(3)).toHaveAttribute("aria-expanded", "true");
-      expect(headerOf(4)).toHaveAttribute("aria-expanded", "true");
+      expect(headerOf(3)).toHaveAttribute("aria-expanded", "false");
+      expect(headerOf(4)).toHaveAttribute("aria-expanded", "false");
       expect(scrollIntoView).not.toHaveBeenCalled();
     });
 

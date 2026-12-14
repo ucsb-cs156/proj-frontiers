@@ -28,8 +28,11 @@ export default function TeamsTable({
   const canManage =
     canManageTeams ??
     (instructorView && hasRole(currentUser, "ROLE_INSTRUCTOR"));
-  const defaultOpenTeamKeys = teams.map((_team, index) => `${index}`);
-  const openTeamKeys = selectedTeamKeys ?? defaultOpenTeamKeys;
+  const allTeamKeys = teams.map((_team, index) => `${index}`);
+  // Instructors start with every team collapsed, since a course can have many.
+  // Students only see their own teams, so those start expanded.
+  // Stryker disable next-line ArrayDeclaration : a key of no team opens nothing
+  const openTeamKeys = selectedTeamKeys ?? (instructorView ? [] : allTeamKeys);
 
   // highlightedTeamId (a string, as it comes from the URL) is a team to open,
   // scroll to, focus and highlight, e.g. after clicking it on the Team Project
@@ -322,14 +325,12 @@ export default function TeamsTable({
         </ModalHeader>
         <ModalBody>{errorPostMemberModal.message}</ModalBody>
       </Modal>
-      {instructorView && (
+      {teams.length > 0 && (
         <span className="d-flex gap-2 mb-2">
           <Button
             variant="outline-primary"
             size="sm"
-            onClick={() =>
-              setSelectedTeamKeys(teams.map((_team, index) => `${index}`))
-            }
+            onClick={() => setSelectedTeamKeys(allTeamKeys)}
             data-testid={`${testIdPrefix}-expand-all-button`}
           >
             Expand All
