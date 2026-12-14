@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DokkuTeamHostsController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">frontiers</a> &gt; <a href="index.source.html" class="el_package">edu.ucsb.cs156.frontiers.controllers</a> &gt; <span class="el_source">DokkuTeamHostsController.java</span></div><h1>DokkuTeamHostsController.java</h1><pre class="source lang-java linenums">package edu.ucsb.cs156.frontiers.controllers;
+
+import edu.ucsb.cs156.frontiers.entities.Course;
+import edu.ucsb.cs156.frontiers.entities.DokkuTeamHost;
+import edu.ucsb.cs156.frontiers.entities.Team;
+import edu.ucsb.cs156.frontiers.errors.EntityNotFoundException;
+import edu.ucsb.cs156.frontiers.repositories.CourseRepository;
+import edu.ucsb.cs156.frontiers.repositories.DokkuTeamHostRepository;
+import edu.ucsb.cs156.frontiers.repositories.TeamRepository;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Reads and sets the dokku host of each team of a course (see {@link DokkuTeamHost}).
+ *
+ * &lt;p&gt;Both endpoints work on the whole course at once: the list always has one row for every team of
+ * the course, whether or not the team has a dokku host, so that it can be shown and edited as a
+ * table of teams.
+ */
+@Tag(name = &quot;Dokku&quot;)
+@RequestMapping(&quot;/api/dokku/hosts&quot;)
+@RestController
+<span class="fc" id="L39">public class DokkuTeamHostsController extends ApiController {</span>
+
+  /** The longest dokku host that can be stored. */
+  public static final int MAX_HOST_LENGTH = 255;
+
+  /**
+   * A host name: letters, digits, hyphens and periods, starting with a letter or digit, e.g. {@code
+   * dokku-07.cs.ucsb.edu}.
+   */
+<span class="fc" id="L48">  static final Pattern HOST_PATTERN = Pattern.compile(&quot;^[A-Za-z0-9][A-Za-z0-9.-]*$&quot;);</span>
+
+  @Autowired private DokkuTeamHostRepository dokkuTeamHostRepository;
+
+  @Autowired private TeamRepository teamRepository;
+
+  @Autowired private CourseRepository courseRepository;
+
+  /**
+   * One row of the table of teams and their dokku hosts.
+   *
+   * @param teamId the id of the team
+   * @param teamName the name of the team
+   * @param host the team's dokku host, or the empty string if it has none
+   */
+<span class="fc" id="L63">  public record TeamHostRow(Long teamId, String teamName, String host) {}</span>
+
+  /**
+   * A request to set the dokku host of one team.
+   *
+   * @param teamId the id of the team
+   * @param host the new dokku host; null or blank removes the team's dokku host
+   */
+<span class="fc" id="L71">  public record TeamHostUpdate(Long teamId, String host) {}</span>
+
+  /**
+   * Lists every team of a course with its dokku host.
+   *
+   * @param courseId the id of the course
+   * @return one row per team of the course, sorted by team name
+   */
+  @Operation(
+      summary = &quot;List every team of a course with its dokku host&quot;,
+      description =
+          &quot;Returns one row per team of the course, sorted by team name. The host is the empty&quot;
+              + &quot; string for a team that has no dokku host.&quot;)
+  @PreAuthorize(&quot;@CourseSecurity.hasManagePermissions(#root, #courseId)&quot;)
+  @GetMapping(&quot;&quot;)
+  public List&lt;TeamHostRow&gt; getHosts(@Parameter(name = &quot;courseId&quot;) @RequestParam Long courseId) {
+<span class="fc" id="L87">    ensureCourseExists(courseId);</span>
+<span class="fc" id="L88">    return rows(teamsOf(courseId), hostsByTeamId(courseId));</span>
+  }
+
+  /**
+   * Sets the dokku hosts of some or all of the teams of a course. Teams that are not mentioned are
+   * left as they are. Every entry is checked before anything is saved, so a request with an invalid
+   * entry changes nothing.
+   *
+   * @param courseId the id of the course
+   * @param updates the teams to change, each with its new dokku host
+   * @return one row per team of the course, sorted by team name, as it is after the update
+   */
+  @Operation(
+      summary = &quot;Set the dokku hosts of teams of a course&quot;,
+      description =
+          &quot;The request body is a JSON list of {teamId, host}. A blank host removes that team's&quot;
+              + &quot; dokku host; teams not listed are unchanged. If any entry is invalid, nothing is&quot;
+              + &quot; changed. Returns the same list as the GET endpoint, after the update.&quot;)
+  @PreAuthorize(&quot;@CourseSecurity.hasManagePermissions(#root, #courseId)&quot;)
+  @PutMapping(&quot;&quot;)
+  @Transactional
+  public List&lt;TeamHostRow&gt; putHosts(
+      @Parameter(name = &quot;courseId&quot;) @RequestParam Long courseId,
+      @RequestBody List&lt;TeamHostUpdate&gt; updates) {
+<span class="fc" id="L112">    ensureCourseExists(courseId);</span>
+<span class="fc" id="L113">    List&lt;Team&gt; teams = teamsOf(courseId);</span>
+<span class="fc" id="L114">    Map&lt;Long, Team&gt; teamsById = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L115" title="All 2 branches covered.">    for (Team team : teams) {</span>
+<span class="fc" id="L116">      teamsById.put(team.getId(), team);</span>
+<span class="fc" id="L117">    }</span>
+
+    // Check every entry before saving any of them. If a team is listed twice, the last one wins.
+<span class="fc" id="L120">    Map&lt;Long, String&gt; newHosts = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L121" title="All 2 branches covered.">    for (TeamHostUpdate update : updates) {</span>
+<span class="fc bfc" id="L122" title="All 4 branches covered.">      if (update == null || update.teamId() == null) {</span>
+<span class="fc" id="L123">        throw new IllegalArgumentException(&quot;teamId is required&quot;);</span>
+      }
+<span class="fc" id="L125">      Team team = teamsById.get(update.teamId());</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">      if (team == null) {</span>
+<span class="fc" id="L127">        throw new EntityNotFoundException(Team.class, update.teamId());</span>
+      }
+<span class="fc" id="L129">      newHosts.put(update.teamId(), normalizeHost(update.host(), team));</span>
+<span class="fc" id="L130">    }</span>
+
+<span class="fc" id="L132">    Map&lt;Long, DokkuTeamHost&gt; hostsByTeamId = hostsByTeamId(courseId);</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">    for (Map.Entry&lt;Long, String&gt; entry : newHosts.entrySet()) {</span>
+<span class="fc" id="L134">      Long teamId = entry.getKey();</span>
+<span class="fc" id="L135">      String host = entry.getValue();</span>
+<span class="fc" id="L136">      DokkuTeamHost existing = hostsByTeamId.get(teamId);</span>
+<span class="fc bfc" id="L137" title="All 2 branches covered.">      if (host.isEmpty()) {</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">        if (existing != null) {</span>
+<span class="fc" id="L139">          dokkuTeamHostRepository.delete(existing);</span>
+<span class="fc" id="L140">          hostsByTeamId.remove(teamId);</span>
+        }
+<span class="fc bfc" id="L142" title="All 2 branches covered.">      } else if (existing != null) {</span>
+<span class="fc" id="L143">        existing.setHost(host);</span>
+<span class="fc" id="L144">        dokkuTeamHostRepository.save(existing);</span>
+      } else {
+        DokkuTeamHost created =
+<span class="fc" id="L147">            DokkuTeamHost.builder().team(teamsById.get(teamId)).host(host).build();</span>
+<span class="fc" id="L148">        dokkuTeamHostRepository.save(created);</span>
+<span class="fc" id="L149">        hostsByTeamId.put(teamId, created);</span>
+      }
+<span class="fc" id="L151">    }</span>
+<span class="fc" id="L152">    return rows(teams, hostsByTeamId);</span>
+  }
+
+  private void ensureCourseExists(Long courseId) {
+<span class="fc" id="L156">    courseRepository</span>
+<span class="fc" id="L157">        .findById(courseId)</span>
+<span class="fc" id="L158">        .orElseThrow(() -&gt; new EntityNotFoundException(Course.class, courseId));</span>
+<span class="fc" id="L159">  }</span>
+
+  /** The teams of a course, sorted by name. */
+  private List&lt;Team&gt; teamsOf(Long courseId) {
+<span class="fc" id="L163">    List&lt;Team&gt; teams = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L164">    teamRepository.findByCourseIdOrderByNameAsc(courseId).forEach(teams::add);</span>
+<span class="fc" id="L165">    return teams;</span>
+  }
+
+  /** The dokku hosts of the teams of a course, keyed by team id. */
+  private Map&lt;Long, DokkuTeamHost&gt; hostsByTeamId(Long courseId) {
+<span class="fc" id="L170">    Map&lt;Long, DokkuTeamHost&gt; hosts = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L171" title="All 2 branches covered.">    for (DokkuTeamHost host : dokkuTeamHostRepository.findByTeamCourseId(courseId)) {</span>
+<span class="fc" id="L172">      hosts.put(host.getTeam().getId(), host);</span>
+<span class="fc" id="L173">    }</span>
+<span class="fc" id="L174">    return hosts;</span>
+  }
+
+  private static List&lt;TeamHostRow&gt; rows(List&lt;Team&gt; teams, Map&lt;Long, DokkuTeamHost&gt; hostsByTeamId) {
+<span class="fc" id="L178">    List&lt;TeamHostRow&gt; rows = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L179" title="All 2 branches covered.">    for (Team team : teams) {</span>
+<span class="fc" id="L180">      DokkuTeamHost host = hostsByTeamId.get(team.getId());</span>
+<span class="fc bfc" id="L181" title="All 2 branches covered.">      rows.add(new TeamHostRow(team.getId(), team.getName(), host == null ? &quot;&quot; : host.getHost()));</span>
+<span class="fc" id="L182">    }</span>
+<span class="fc" id="L183">    return rows;</span>
+  }
+
+  /**
+   * Strips a dokku host and checks that it is a host name. Null and blank both mean &quot;no dokku host&quot;
+   * and give the empty string.
+   */
+  private static String normalizeHost(String host, Team team) {
+<span class="fc bfc" id="L191" title="All 2 branches covered.">    String normalized = host == null ? &quot;&quot; : host.strip();</span>
+<span class="fc bfc" id="L192" title="All 2 branches covered.">    if (normalized.isEmpty()) {</span>
+<span class="fc" id="L193">      return &quot;&quot;;</span>
+    }
+<span class="fc bfc" id="L195" title="All 4 branches covered.">    if (normalized.length() &gt; MAX_HOST_LENGTH || !HOST_PATTERN.matcher(normalized).matches()) {</span>
+<span class="fc" id="L196">      throw new IllegalArgumentException(</span>
+          &quot;Dokku host \&quot;%s\&quot; for team %s is not a valid host name&quot;
+<span class="fc" id="L198">              .formatted(normalized, team.getName()));</span>
+    }
+<span class="fc" id="L200">    return normalized;</span>
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>
