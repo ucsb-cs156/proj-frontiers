@@ -232,6 +232,7 @@ describe("RosterStudentTable tests", () => {
       ["/api/rosterstudents/course/7"],
       rosterStudentFixtures.threeStudents,
     );
+    queryClientSpecific.setQueryData(["/api/teams/all?courseId=7"], []);
     queryClientSpecific.setQueryData(["mock queryData"], null);
     axiosMock.onPut("/api/rosterstudents/update").reply(200);
     render(
@@ -276,6 +277,11 @@ describe("RosterStudentTable tests", () => {
       queryClientSpecific.getQueryState(["/api/rosterstudents/course/7"])
         .isInvalidated,
     ).toBe(true);
+    // the Teams tab shows the names of the team members
+    expect(
+      queryClientSpecific.getQueryState(["/api/teams/all?courseId=7"])
+        .isInvalidated,
+    ).toBe(true);
     expect(
       queryClientSpecific.getQueryState(["mock queryData"]).isInvalidated,
     ).toBe(false);
@@ -295,6 +301,7 @@ describe("RosterStudentTable tests", () => {
       ["/api/rosterstudents/course/7"],
       rosterStudentFixtures.threeStudents,
     );
+    queryClientSpecific.setQueryData(["/api/teams/all?courseId=7"], []);
     queryClientSpecific.setQueryData(["mock queryData"], null);
     axiosMock.onDelete("/api/rosterstudents/delete").reply(200);
     render(
@@ -325,6 +332,11 @@ describe("RosterStudentTable tests", () => {
     expect(mockToast).toBeCalledWith("Student deleted successfully.");
     expect(
       queryClientSpecific.getQueryState(["/api/rosterstudents/course/7"])
+        .isInvalidated,
+    ).toBe(true);
+    // deleting a student also removes them from their teams
+    expect(
+      queryClientSpecific.getQueryState(["/api/teams/all?courseId=7"])
         .isInvalidated,
     ).toBe(true);
     expect(
@@ -543,6 +555,8 @@ describe("RosterStudentTable tests", () => {
         screen.getByTestId(`${testId}-cell-row-0-col-section`),
       ).toHaveTextContent("0100"),
     );
+    // give a sections request time to finish, so a translation would have shown up by now
+    await new Promise((resolve) => setTimeout(resolve, 100));
     expect(
       screen.getByTestId(`${testId}-cell-row-0-col-section`),
     ).not.toHaveTextContent("Tue 9:00am");
