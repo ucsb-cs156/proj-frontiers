@@ -133,7 +133,7 @@ frontiers,edu.ucsb.cs156.frontiers.controllers,RepoCacheController.CachedRepoRow
 frontiers,edu.ucsb.cs156.frontiers.controllers,TeamProjectsController.StudentTeamProjects,0,12,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.controllers,TeamsController.TeamMemberResult,0,24,0,0,0,5,0,3,0,3
 frontiers,edu.ucsb.cs156.frontiers.controllers,SystemInfoController,0,10,0,0,0,3,0,3,0,3
-frontiers,edu.ucsb.cs156.frontiers.jobs,DeleteRepoJob,0,224,0,14,0,50,0,12,0,5
+frontiers,edu.ucsb.cs156.frontiers.jobs,DeleteRepoJob,0,207,0,14,0,49,0,12,0,5
 frontiers,edu.ucsb.cs156.frontiers.jobs,PushTeamsToCanvasJob,0,515,0,28,0,102,0,20,0,6
 frontiers,edu.ucsb.cs156.frontiers.jobs,AddTeamToGithubJob,0,130,0,10,0,34,0,8,0,3
 frontiers,edu.ucsb.cs156.frontiers.jobs,RemoveStudentsJob,0,86,0,12,0,20,0,7,0,1
