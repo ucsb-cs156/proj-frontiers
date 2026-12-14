@@ -42,7 +42,7 @@ frontiers,edu.ucsb.cs156.frontiers.services,TeamProjectGithubService.TeamRepoAcc
 frontiers,edu.ucsb.cs156.frontiers.services,SystemInfoService,0,3,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.services,SlackService,0,629,0,38,0,148,0,40,0,21
 frontiers,edu.ucsb.cs156.frontiers.services,StudentDropService,0,83,0,6,0,24,0,8,0,5
-frontiers,edu.ucsb.cs156.frontiers.services,RepositoryService,0,824,0,42,0,184,0,35,0,14
+frontiers,edu.ucsb.cs156.frontiers.services,RepositoryService,0,834,0,44,0,190,0,36,0,14
 frontiers,edu.ucsb.cs156.frontiers.services,ApiKeyService.IssuedCourseApiKey,0,18,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.services,OrganizationMemberService,0,475,0,20,0,107,0,23,0,13
 frontiers,edu.ucsb.cs156.frontiers.services,TeamProjectStatsService.RepoStats,0,35,0,0,0,2,0,2,0,2
@@ -133,7 +133,7 @@ frontiers,edu.ucsb.cs156.frontiers.controllers,RepoCacheController.CachedRepoRow
 frontiers,edu.ucsb.cs156.frontiers.controllers,TeamProjectsController.StudentTeamProjects,0,12,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.controllers,TeamsController.TeamMemberResult,0,24,0,0,0,5,0,3,0,3
 frontiers,edu.ucsb.cs156.frontiers.controllers,SystemInfoController,0,10,0,0,0,3,0,3,0,3
-frontiers,edu.ucsb.cs156.frontiers.jobs,DeleteRepoJob,0,196,0,10,0,42,0,8,0,3
+frontiers,edu.ucsb.cs156.frontiers.jobs,DeleteRepoJob,0,207,0,14,0,49,0,12,0,5
 frontiers,edu.ucsb.cs156.frontiers.jobs,PushTeamsToCanvasJob,0,515,0,28,0,102,0,20,0,6
 frontiers,edu.ucsb.cs156.frontiers.jobs,AddTeamToGithubJob,0,130,0,10,0,34,0,8,0,3
 frontiers,edu.ucsb.cs156.frontiers.jobs,RemoveStudentsJob,0,86,0,12,0,20,0,7,0,1
