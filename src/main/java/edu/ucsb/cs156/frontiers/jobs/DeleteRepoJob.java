@@ -19,8 +19,9 @@ public class DeleteRepoJob implements JobContextConsumer {
   CourseRepository courseRepository;
   RepositoryService repositoryService;
 
-  // Pause between deleting repositories to avoid ratelimit
+  /** Pause between repositories, to stay under GitHub's rate limits. */
   public static final long DEFAULT_DELAY_MILLIS = 1000L;
+
   // Tests can set this to zero to avoid waiting
   @Builder.Default long delayMillis = DEFAULT_DELAY_MILLIS;
 
@@ -66,7 +67,7 @@ public class DeleteRepoJob implements JobContextConsumer {
     } catch (Exception e) {
       ctx.log(String.format("ERROR: Failed to list repositories: %s", e.getMessage()));
       errors++;
-      logSummary(ctx, 0, 0, 0, errors);
+      logSummary(ctx, 0, 0, errors);
       return;
     }
 
@@ -97,7 +98,7 @@ public class DeleteRepoJob implements JobContextConsumer {
       }
     }
 
-    logSummary(ctx, repositories.size(), deleted, retained, errors);
+    logSummary(ctx, deleted, retained, errors);
     ctx.log("Done");
   }
 
@@ -107,8 +108,7 @@ public class DeleteRepoJob implements JobContextConsumer {
     }
   }
 
-  private static void logSummary(JobContext ctx, int found, int deleted, int retained, int errors) {
-
+  private static void logSummary(JobContext ctx, int deleted, int retained, int errors) {
     ctx.log(
         String.format(
             "Summary: %d repos deleted, %d repos retained, %d errors", deleted, retained, errors));

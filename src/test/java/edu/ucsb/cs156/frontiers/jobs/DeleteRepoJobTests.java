@@ -16,6 +16,7 @@ import edu.ucsb.cs156.frontiers.services.RepositoryService;
 import edu.ucsb.cs156.frontiers.services.RepositoryService.GithubRepository;
 import edu.ucsb.cs156.jobs.entities.Job;
 import edu.ucsb.cs156.jobs.services.JobContext;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,6 +62,7 @@ public class DeleteRepoJobTests {
             .prefix("lab01")
             .courseRepository(courseRepository)
             .repositoryService(repositoryService)
+            .delayMillis(0)
             .build();
 
     job.accept(ctx);
@@ -82,6 +84,7 @@ public class DeleteRepoJobTests {
             .prefix("lab01")
             .courseRepository(courseRepository)
             .repositoryService(repositoryService)
+            .delayMillis(0)
             .build();
 
     job.accept(ctx);
@@ -109,6 +112,7 @@ public class DeleteRepoJobTests {
             .prefix("lab01")
             .courseRepository(courseRepository)
             .repositoryService(repositoryService)
+            .delayMillis(0)
             .build();
 
     job.accept(ctx);
@@ -144,6 +148,7 @@ public class DeleteRepoJobTests {
             .prefix("lab01")
             .courseRepository(courseRepository)
             .repositoryService(repositoryService)
+            .delayMillis(0)
             .build();
 
     job.accept(ctx);
@@ -187,6 +192,7 @@ public class DeleteRepoJobTests {
             .prefix("lab01")
             .courseRepository(courseRepository)
             .repositoryService(repositoryService)
+            .delayMillis(0)
             .build();
 
     job.accept(ctx);
@@ -226,6 +232,7 @@ public class DeleteRepoJobTests {
             .prefix("lab01")
             .courseRepository(courseRepository)
             .repositoryService(repositoryService)
+            .delayMillis(0)
             .build();
 
     job.accept(ctx);
@@ -262,6 +269,7 @@ public class DeleteRepoJobTests {
             .prefix("lab01")
             .courseRepository(courseRepository)
             .repositoryService(repositoryService)
+            .delayMillis(0)
             .build();
 
     job.accept(ctx);
@@ -274,7 +282,7 @@ public class DeleteRepoJobTests {
         jobStarted.getLog().contains("Summary: 0 repos deleted, 0 repos retained, 1 errors"));
   }
 
-  @Test
+  /** Runs the job on the given number of empty repos, and returns the sleeper it was given. */
   private DeleteRepoJob.Sleeper runWithRepos(int repoCount, long delayMillis) throws Exception {
     Long courseId = 1L;
     Course course =
@@ -284,7 +292,7 @@ public class DeleteRepoJobTests {
             .orgName("test-org")
             .installationId("123")
             .build();
-    List<GithubRepository> repositories = new java.util.ArrayList<>();
+    List<GithubRepository> repositories = new ArrayList<>();
     for (int i = 1; i <= repoCount; i++) {
       repositories.add(new GithubRepository("lab01-student" + i, "test-org/lab01-student" + i));
     }
