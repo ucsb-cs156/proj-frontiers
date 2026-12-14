@@ -10,8 +10,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Single place for everything that must happen when a student is dropped from a course. Currently
- * this removes the student from all teams.
+ * Single place for everything that must happen when a student is dropped from a course, whether by
+ * a roster upload, a Canvas sync, or an instructor deleting them by hand. Currently this removes
+ * the student from all teams.
  */
 @Service
 public class StudentDropService {

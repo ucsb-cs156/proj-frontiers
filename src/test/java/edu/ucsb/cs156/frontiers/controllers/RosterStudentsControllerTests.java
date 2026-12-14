@@ -36,8 +36,10 @@ import edu.ucsb.cs156.frontiers.models.RosterStudentDTO;
 import edu.ucsb.cs156.frontiers.models.UpsertResponse;
 import edu.ucsb.cs156.frontiers.repositories.CourseRepository;
 import edu.ucsb.cs156.frontiers.repositories.RosterStudentRepository;
+import edu.ucsb.cs156.frontiers.repositories.TeamMemberRepository;
 import edu.ucsb.cs156.frontiers.services.CurrentUserService;
 import edu.ucsb.cs156.frontiers.services.OrganizationMemberService;
+import edu.ucsb.cs156.frontiers.services.StudentDropService;
 import edu.ucsb.cs156.frontiers.services.UpdateUserService;
 import edu.ucsb.cs156.jobs.entities.Job;
 import edu.ucsb.cs156.jobs.services.JobService;
@@ -50,17 +52,21 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MvcResult;
 
 @Slf4j
 @WebMvcTest(controllers = {RosterStudentsController.class})
+@Import(StudentDropService.class)
 public class RosterStudentsControllerTests extends ControllerTestCase {
 
   @MockitoBean private CourseRepository courseRepository;
 
   @MockitoBean private RosterStudentRepository rosterStudentRepository;
+
+  @MockitoBean private TeamMemberRepository teamMemberRepository;
 
   @Autowired private CurrentUserService currentUserService;
 
@@ -1694,7 +1700,7 @@ public class RosterStudentsControllerTests extends ControllerTestCase {
     List<TeamMember> teamMembers = new ArrayList<>();
     teamMembers.add(teamMember1);
     team1.setTeamMembers(teamMembers);
-    rosterStudent.setTeamMembers(List.of(teamMember1));
+    rosterStudent.setTeamMembers(new ArrayList<>(List.of(teamMember1)));
 
     List<RosterStudent> students = new ArrayList<>();
     students.add(rosterStudent);
@@ -1718,7 +1724,9 @@ public class RosterStudentsControllerTests extends ControllerTestCase {
 
     rosterStudentUpdated.setTeamMembers(List.of(teamMember1Updated));
 
+    teamMember1.setRosterStudent(rosterStudent);
     when(rosterStudentRepository.findById(eq(1L))).thenReturn(Optional.of(rosterStudent));
+    when(teamMemberRepository.findById(eq(1L))).thenReturn(Optional.of(teamMember1));
     doNothing().when(organizationMemberService).removeOrganizationMember(any(RosterStudent.class));
 
     MvcResult response =
@@ -1731,7 +1739,8 @@ public class RosterStudentsControllerTests extends ControllerTestCase {
     verify(rosterStudentRepository).delete(eq(rosterStudentUpdated));
     assertEquals(course1.getRosterStudents(), List.of());
     assertEquals(team1.getTeamMembers(), List.of());
-    assertNull(teamMember1.getTeam());
+    assertEquals(rosterStudent.getTeamMembers(), List.of());
+    verify(teamMemberRepository).delete(teamMember1);
     // Verify that removeOrganizationMember is called since the student has a GitHub login
     verify(organizationMemberService).removeOrganizationMember(eq(rosterStudent));
 
@@ -2648,6 +2657,7 @@ public class RosterStudentsControllerTests extends ControllerTestCase {
     withGithub.setTeamMembers(new ArrayList<>(List.of(teamMember)));
     course2.setRosterStudents(new ArrayList<>(List.of(withGithub)));
 
+    when(teamMemberRepository.findById(eq(5L))).thenReturn(Optional.of(teamMember));
     when(courseRepository.findById(eq(2L))).thenReturn(Optional.of(course2));
     when(rosterStudentRepository
             .findByCourseIdAndRosterStatusInOrderByFirstNameAscLastNameAscIgnoreCase(
@@ -2671,7 +2681,8 @@ public class RosterStudentsControllerTests extends ControllerTestCase {
     verify(organizationMemberService, never()).removeOrganizationMember(any(RosterStudent.class));
     verify(rosterStudentRepository, times(1)).delete(eq(withGithub));
     assertEquals(List.of(), team.getTeamMembers());
-    assertEquals(null, teamMember.getTeam());
+    assertEquals(List.of(), withGithub.getTeamMembers());
+    verify(teamMemberRepository).delete(teamMember);
     assertEquals(List.of(), course2.getRosterStudents());
   }
 }
