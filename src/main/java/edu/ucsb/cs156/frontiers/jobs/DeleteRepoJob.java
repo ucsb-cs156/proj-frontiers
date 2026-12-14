@@ -70,6 +70,7 @@ public class DeleteRepoJob implements JobContextConsumer {
       logSummary(ctx, 0, 0, errors);
       return;
     }
+    ctx.log(String.format("%d repos found with prefix %s", repositories.size(), prefix));
 
     int deleted = 0;
     int retained = 0;
