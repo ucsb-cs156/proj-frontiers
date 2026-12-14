@@ -230,8 +230,9 @@ public class CourseStaffController extends ApiController {
             .orElseThrow(() -> new EntityNotFoundException(CourseStaff.class, id));
     Course course = staffMember.getCourse();
 
+    // Ignore case, as InstructorStaffService does when it looks for the instructor on the staff
     if (course.getInstructorEmail() != null
-        && course.getInstructorEmail().equals(staffMember.getEmail())) {
+        && course.getInstructorEmail().equalsIgnoreCase(staffMember.getEmail())) {
       throw new IllegalArgumentException("you cannot delete the instructor as a staff member");
     }
 

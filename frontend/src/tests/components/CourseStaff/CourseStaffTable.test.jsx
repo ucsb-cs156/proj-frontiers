@@ -566,4 +566,30 @@ describe("CourseStaffTable tests", () => {
       screen.queryByTestId(`${testId}-cell-row-1-col-Delete-instructor`),
     ).not.toBeInTheDocument();
   });
+
+  test("recognizes the course instructor when the email is in another case", () => {
+    const [instructor, ...others] = courseStaffFixtures.threeStaff;
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <CourseStaffTable
+            staff={[{ ...instructor, email: "JohnProf@ucsb.edu" }, ...others]}
+            currentUser={currentUserFixtures.adminUser}
+            courseId="1"
+            instructorEmail="johnprof@UCSB.edu"
+          />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(
+      screen.getByTestId(`${testId}-cell-row-0-col-Delete-instructor`),
+    ).toHaveTextContent("Instructor");
+    expect(
+      screen.queryByTestId(`${testId}-cell-row-0-col-Delete-button`),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByTestId(`${testId}-cell-row-1-col-Delete-button`),
+    ).toBeInTheDocument();
+  });
 });
