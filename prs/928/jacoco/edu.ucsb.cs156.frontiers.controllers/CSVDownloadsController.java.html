@@ -1,0 +1,381 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CSVDownloadsController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">frontiers</a> &gt; <a href="index.source.html" class="el_package">edu.ucsb.cs156.frontiers.controllers</a> &gt; <span class="el_source">CSVDownloadsController.java</span></div><h1>CSVDownloadsController.java</h1><pre class="source lang-java linenums">package edu.ucsb.cs156.frontiers.controllers;
+
+import com.opencsv.bean.StatefulBeanToCsv;
+import com.opencsv.exceptions.CsvDataTypeMismatchException;
+import com.opencsv.exceptions.CsvRequiredFieldEmptyException;
+import edu.ucsb.cs156.frontiers.entities.Course;
+import edu.ucsb.cs156.frontiers.entities.CourseStaff;
+import edu.ucsb.cs156.frontiers.entities.RosterStudent;
+import edu.ucsb.cs156.frontiers.enums.RosterStatus;
+import edu.ucsb.cs156.frontiers.errors.EntityNotFoundException;
+import edu.ucsb.cs156.frontiers.models.NameAndTeam;
+import edu.ucsb.cs156.frontiers.models.RosterStudentDTO;
+import edu.ucsb.cs156.frontiers.repositories.CourseRepository;
+import edu.ucsb.cs156.frontiers.repositories.CourseStaffRepository;
+import edu.ucsb.cs156.frontiers.repositories.RosterStudentRepository;
+import edu.ucsb.cs156.frontiers.services.RosterStudentDTOService;
+import edu.ucsb.cs156.frontiers.services.SectionTranslationService;
+import edu.ucsb.cs156.frontiers.services.TeamCsvService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.io.IOException;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVPrinter;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
+
+@Tag(name = &quot;CSV Downloads&quot;)
+@RequestMapping(&quot;/api/csv&quot;)
+@RestController
+<span class="fc" id="L49">@Slf4j</span>
+<span class="fc" id="L50">public class CSVDownloadsController extends ApiController {</span>
+
+  @Autowired private CourseRepository courseRepository;
+
+  @Autowired private CourseStaffRepository courseStaffRepository;
+
+  @Autowired private RosterStudentDTOService rosterStudentDTOService;
+
+  @Autowired private RosterStudentRepository rosterStudentRepository;
+
+  @Autowired private SectionTranslationService sectionTranslationService;
+
+  @Autowired private TeamCsvService teamCsvService;
+
+  @Operation(
+      summary = &quot;Download CSV File of Roster Students&quot;,
+      description = &quot;Returns a CSV file as a response&quot;,
+      responses = {
+        @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;CSV file&quot;,
+            content =
+                @Content(
+                    mediaType = &quot;text/csv&quot;,
+                    schema = @Schema(type = &quot;string&quot;, format = &quot;binary&quot;))),
+        @ApiResponse(responseCode = &quot;500&quot;, description = &quot;Internal Server Error&quot;)
+      })
+  @GetMapping(value = &quot;/rosterstudents&quot;, produces = &quot;text/csv&quot;)
+  @PreAuthorize(&quot;@CourseSecurity.hasManagePermissions(#root, #courseId)&quot;)
+  public ResponseEntity&lt;StreamingResponseBody&gt; csvForQuarter(
+      @Parameter(name = &quot;courseId&quot;, description = &quot;course id&quot;, example = &quot;1&quot;) @RequestParam
+          Long courseId)
+      throws EntityNotFoundException, Exception, IOException {
+<span class="fc" id="L83">    Course course =</span>
+        courseRepository
+<span class="fc" id="L85">            .findById(courseId)</span>
+<span class="fc" id="L86">            .orElseThrow(() -&gt; new EntityNotFoundException(Course.class, courseId));</span>
+<span class="fc" id="L87">    StreamingResponseBody stream =</span>
+        (outputStream) -&gt; {
+<span class="fc" id="L89">          List&lt;RosterStudentDTO&gt; list = rosterStudentDTOService.getRosterStudentDTOs(courseId);</span>
+<span class="fc" id="L90">          try (Writer writer = new OutputStreamWriter(outputStream, StandardCharsets.UTF_8)) {</span>
+            try {
+<span class="fc" id="L92">              StatefulBeanToCsv&lt;RosterStudentDTO&gt; beanToCsvWriter =</span>
+<span class="fc" id="L93">                  rosterStudentDTOService.getStatefulBeanToCSV(writer);</span>
+<span class="fc" id="L94">              beanToCsvWriter.write(list);</span>
+<span class="fc" id="L95">            } catch (CsvDataTypeMismatchException | CsvRequiredFieldEmptyException e) {</span>
+<span class="fc" id="L96">              log.error(&quot;Error writing CSV file&quot;, e);</span>
+<span class="fc" id="L97">              throw new IOException(&quot;Error writing CSV file: &quot; + e.getMessage());</span>
+<span class="fc" id="L98">            }</span>
+          }
+<span class="fc" id="L100">        };</span>
+
+<span class="fc" id="L102">    return ResponseEntity.ok()</span>
+<span class="fc" id="L103">        .contentType(MediaType.parseMediaType(&quot;text/csv; charset=UTF-8&quot;))</span>
+<span class="fc" id="L104">        .header(</span>
+            HttpHeaders.CONTENT_DISPOSITION,
+<span class="fc" id="L106">            String.format(&quot;attachment;filename=%s_roster.csv&quot;, course.getCourseName()))</span>
+<span class="fc" id="L107">        .header(HttpHeaders.CONTENT_TYPE, &quot;text/csv; charset=UTF-8&quot;)</span>
+<span class="fc" id="L108">        .header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, HttpHeaders.CONTENT_DISPOSITION)</span>
+<span class="fc" id="L109">        .body(stream);</span>
+  }
+
+  @Operation(
+      summary = &quot;Download CATME CSV File of Roster Students&quot;,
+      description = &quot;Returns a CSV file as a response&quot;,
+      responses = {
+        @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;CSV file&quot;,
+            content =
+                @Content(
+                    mediaType = &quot;text/csv&quot;,
+                    schema = @Schema(type = &quot;string&quot;, format = &quot;binary&quot;))),
+        @ApiResponse(responseCode = &quot;500&quot;, description = &quot;Internal Server Error&quot;)
+      })
+  @GetMapping(value = &quot;/catme&quot;, produces = &quot;text/csv&quot;)
+  @PreAuthorize(&quot;@CourseSecurity.hasManagePermissions(#root, #courseId)&quot;)
+  public ResponseEntity&lt;StreamingResponseBody&gt; catmeCsv(
+      @Parameter(name = &quot;courseId&quot;, description = &quot;course id&quot;, example = &quot;1&quot;) @RequestParam
+          Long courseId)
+      throws EntityNotFoundException {
+<span class="fc" id="L131">    Course course =</span>
+        courseRepository
+<span class="fc" id="L133">            .findById(courseId)</span>
+<span class="fc" id="L134">            .orElseThrow(() -&gt; new EntityNotFoundException(Course.class, courseId));</span>
+<span class="fc" id="L135">    StreamingResponseBody stream =</span>
+        (outputStream) -&gt; {
+<span class="fc" id="L137">          List&lt;RosterStudent&gt; rosterStudents =</span>
+              rosterStudentRepository
+<span class="fc" id="L139">                  .findByCourseIdAndRosterStatusInOrderByFirstNameAscLastNameAscIgnoreCase(</span>
+<span class="fc" id="L140">                      courseId, List.of(RosterStatus.ROSTER, RosterStatus.MANUAL));</span>
+<span class="fc" id="L141">          Map&lt;String, String&gt; sectionTranslations =</span>
+<span class="fc" id="L142">              sectionTranslationService.getSectionTranslations(courseId);</span>
+<span class="fc" id="L143">          try (Writer writer = new OutputStreamWriter(outputStream, StandardCharsets.UTF_8);</span>
+<span class="fc" id="L144">              CSVPrinter csvPrinter = new CSVPrinter(writer, CSVFormat.DEFAULT)) {</span>
+<span class="fc" id="L145">            csvPrinter.printRecord(&quot;first&quot;, &quot;last&quot;, &quot;email&quot;, &quot;id&quot;, &quot;section&quot;, &quot;team&quot;);</span>
+<span class="fc bfc" id="L146" title="All 2 branches covered.">            for (RosterStudent student : rosterStudents) {</span>
+<span class="fc" id="L147">              List&lt;String&gt; teams = student.getTeams();</span>
+<span class="fc bfc" id="L148" title="All 4 branches covered.">              String team = teams != null &amp;&amp; !teams.isEmpty() ? teams.get(0) : &quot;&quot;;</span>
+<span class="fc" id="L149">              csvPrinter.printRecord(</span>
+<span class="fc" id="L150">                  student.getFirstName(),</span>
+<span class="fc" id="L151">                  student.getLastName(),</span>
+<span class="fc" id="L152">                  student.getEmail(),</span>
+<span class="fc" id="L153">                  student.getStudentId(),</span>
+<span class="fc" id="L154">                  SectionTranslationService.translateSection(</span>
+<span class="fc" id="L155">                      student.getSection(), sectionTranslations),</span>
+                  team);
+<span class="fc" id="L157">            }</span>
+          }
+<span class="fc" id="L159">        };</span>
+
+<span class="fc" id="L161">    return ResponseEntity.ok()</span>
+<span class="fc" id="L162">        .contentType(MediaType.parseMediaType(&quot;text/csv; charset=UTF-8&quot;))</span>
+<span class="fc" id="L163">        .header(</span>
+            HttpHeaders.CONTENT_DISPOSITION,
+<span class="fc" id="L165">            String.format(&quot;attachment;filename=%s_catme.csv&quot;, course.getCourseName()))</span>
+<span class="fc" id="L166">        .header(HttpHeaders.CONTENT_TYPE, &quot;text/csv; charset=UTF-8&quot;)</span>
+<span class="fc" id="L167">        .header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, HttpHeaders.CONTENT_DISPOSITION)</span>
+<span class="fc" id="L168">        .body(stream);</span>
+  }
+
+  @Operation(
+      summary = &quot;Download CSV File of Course Staff&quot;,
+      description = &quot;Returns a CSV file as a response&quot;,
+      responses = {
+        @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;CSV file&quot;,
+            content =
+                @Content(
+                    mediaType = &quot;text/csv&quot;,
+                    schema = @Schema(type = &quot;string&quot;, format = &quot;binary&quot;))),
+        @ApiResponse(responseCode = &quot;404&quot;, description = &quot;Course not found&quot;),
+        @ApiResponse(responseCode = &quot;500&quot;, description = &quot;Internal Server Error&quot;)
+      })
+  @GetMapping(value = &quot;/coursestaff&quot;, produces = &quot;text/csv&quot;)
+  @PreAuthorize(&quot;@CourseSecurity.hasManagePermissions(#root, #courseId)&quot;)
+  public ResponseEntity&lt;StreamingResponseBody&gt; courseStaffCsv(
+      @Parameter(name = &quot;courseId&quot;, description = &quot;course id&quot;, example = &quot;1&quot;) @RequestParam
+          Long courseId)
+      throws EntityNotFoundException {
+<span class="fc" id="L191">    Course course =</span>
+        courseRepository
+<span class="fc" id="L193">            .findById(courseId)</span>
+<span class="fc" id="L194">            .orElseThrow(() -&gt; new EntityNotFoundException(Course.class, courseId));</span>
+<span class="fc" id="L195">    StreamingResponseBody stream =</span>
+        (outputStream) -&gt; {
+<span class="fc" id="L197">          Iterable&lt;CourseStaff&gt; staffList = courseStaffRepository.findByCourseId(courseId);</span>
+<span class="fc" id="L198">          try (Writer writer = new OutputStreamWriter(outputStream, StandardCharsets.UTF_8);</span>
+<span class="fc" id="L199">              CSVPrinter csvPrinter = new CSVPrinter(writer, CSVFormat.DEFAULT)) {</span>
+<span class="fc" id="L200">            csvPrinter.printRecord(&quot;firstName&quot;, &quot;lastName&quot;, &quot;email&quot;);</span>
+<span class="fc bfc" id="L201" title="All 2 branches covered.">            for (CourseStaff staff : staffList) {</span>
+<span class="fc" id="L202">              csvPrinter.printRecord(staff.getFirstName(), staff.getLastName(), staff.getEmail());</span>
+<span class="fc" id="L203">            }</span>
+          }
+<span class="fc" id="L205">        };</span>
+
+<span class="fc" id="L207">    return ResponseEntity.ok()</span>
+<span class="fc" id="L208">        .contentType(MediaType.parseMediaType(&quot;text/csv; charset=UTF-8&quot;))</span>
+<span class="fc" id="L209">        .header(</span>
+            HttpHeaders.CONTENT_DISPOSITION,
+<span class="fc" id="L211">            String.format(&quot;attachment;filename=%s_staff.csv&quot;, course.getCourseName()))</span>
+<span class="fc" id="L212">        .header(HttpHeaders.CONTENT_TYPE, &quot;text/csv; charset=UTF-8&quot;)</span>
+<span class="fc" id="L213">        .header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, HttpHeaders.CONTENT_DISPOSITION)</span>
+<span class="fc" id="L214">        .body(stream);</span>
+  }
+
+  @Operation(
+      summary = &quot;Download compact Name to Team CSV File&quot;,
+      description =
+          &quot;Returns a CSV file with the roster laid out in several side-by-side Name,Team column&quot;
+              + &quot; pairs. Names are sorted by first name and abbreviated as far as possible while&quot;
+              + &quot; remaining unique (first name; first name plus last initial; first name plus last&quot;
+              + &quot; name). Exact duplicate names are marked with an asterisk.&quot;,
+      responses = {
+        @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;CSV file&quot;,
+            content =
+                @Content(
+                    mediaType = &quot;text/csv&quot;,
+                    schema = @Schema(type = &quot;string&quot;, format = &quot;binary&quot;))),
+        @ApiResponse(responseCode = &quot;400&quot;, description = &quot;columns is less than 1&quot;),
+        @ApiResponse(responseCode = &quot;404&quot;, description = &quot;Course not found&quot;),
+        @ApiResponse(responseCode = &quot;500&quot;, description = &quot;Internal Server Error&quot;)
+      })
+  @GetMapping(value = &quot;/name2team&quot;, produces = &quot;text/csv&quot;)
+  @PreAuthorize(&quot;@CourseSecurity.hasManagePermissions(#root, #courseId)&quot;)
+  public ResponseEntity&lt;StreamingResponseBody&gt; name2TeamCsv(
+      @Parameter(name = &quot;courseId&quot;, description = &quot;course id&quot;, example = &quot;1&quot;) @RequestParam
+          Long courseId,
+      @Parameter(
+              name = &quot;columns&quot;,
+              description = &quot;number of Name,Team column pairs (default 4)&quot;,
+              example = &quot;4&quot;)
+          @RequestParam(defaultValue = &quot;4&quot;)
+          int columns)
+      throws EntityNotFoundException {
+<span class="fc" id="L248">    return teamCsvResponse(courseId, columns, &quot;name2team&quot;, teamCsvService::writeName2TeamCsv);</span>
+  }
+
+  @Operation(
+      summary = &quot;Download compact Team Table CSV File&quot;,
+      description =
+          &quot;Returns a CSV file with the teams laid out in several side-by-side Team,Name column&quot;
+              + &quot; pairs, one row per student, teams sorted by name and balanced across the columns&quot;
+              + &quot; so that no team is split. Names are sorted by first name and abbreviated as far&quot;
+              + &quot; as possible while remaining unique (first name; first name plus last initial;&quot;
+              + &quot; first name plus last name). Exact duplicate names are marked with an asterisk.&quot;
+              + &quot; Students with no team are listed last with a blank team.&quot;,
+      responses = {
+        @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;CSV file&quot;,
+            content =
+                @Content(
+                    mediaType = &quot;text/csv&quot;,
+                    schema = @Schema(type = &quot;string&quot;, format = &quot;binary&quot;))),
+        @ApiResponse(responseCode = &quot;400&quot;, description = &quot;columns is less than 1&quot;),
+        @ApiResponse(responseCode = &quot;404&quot;, description = &quot;Course not found&quot;),
+        @ApiResponse(responseCode = &quot;500&quot;, description = &quot;Internal Server Error&quot;)
+      })
+  @GetMapping(value = &quot;/teamtable&quot;, produces = &quot;text/csv&quot;)
+  @PreAuthorize(&quot;@CourseSecurity.hasManagePermissions(#root, #courseId)&quot;)
+  public ResponseEntity&lt;StreamingResponseBody&gt; teamTableCsv(
+      @Parameter(name = &quot;courseId&quot;, description = &quot;course id&quot;, example = &quot;1&quot;) @RequestParam
+          Long courseId,
+      @Parameter(
+              name = &quot;columns&quot;,
+              description = &quot;number of Team,Name column pairs (default 4)&quot;,
+              example = &quot;4&quot;)
+          @RequestParam(defaultValue = &quot;4&quot;)
+          int columns)
+      throws EntityNotFoundException {
+<span class="fc" id="L284">    return teamCsvResponse(courseId, columns, &quot;teamtable&quot;, teamCsvService::writeTeamTableCsv);</span>
+  }
+
+  @Operation(
+      summary = &quot;Download compact Name to Team and Team Table CSV File&quot;,
+      description =
+          &quot;Returns a CSV file with the Name,Team table under a \&quot;by name\&quot; line,&quot;
+              + &quot; then the Team,Name table under a \&quot;by team\&quot; line, each using as many columns as needed. Names are sorted by first name and abbreviated as&quot;
+              + &quot; far as possible while remaining unique (first name; first name plus last initial;&quot;
+              + &quot; first name plus last name). Exact duplicate names are marked with an asterisk.&quot;
+              + &quot; Students with no team are listed last with a blank team.&quot;,
+      responses = {
+        @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;CSV file&quot;,
+            content =
+                @Content(
+                    mediaType = &quot;text/csv&quot;,
+                    schema = @Schema(type = &quot;string&quot;, format = &quot;binary&quot;))),
+        @ApiResponse(responseCode = &quot;404&quot;, description = &quot;Course not found&quot;),
+        @ApiResponse(responseCode = &quot;500&quot;, description = &quot;Internal Server Error&quot;)
+      })
+  @GetMapping(value = &quot;/nameandteam&quot;, produces = &quot;text/csv&quot;)
+  @PreAuthorize(&quot;@CourseSecurity.hasManagePermissions(#root, #courseId)&quot;)
+  public ResponseEntity&lt;StreamingResponseBody&gt; nameAndTeamTablesCsv(
+      @Parameter(name = &quot;courseId&quot;, description = &quot;course id&quot;, example = &quot;1&quot;) @RequestParam
+          Long courseId)
+      throws EntityNotFoundException {
+<span class="fc" id="L312">    return teamCsvResponse(</span>
+        courseId,
+        1,
+        &quot;nameandteam&quot;,
+<span class="fc" id="L316">        (writer, entries, columns) -&gt; teamCsvService.writeNameAndTeamTablesCsv(writer, entries));</span>
+  }
+
+  /** Writes one of the compact team CSV tables from a list of abbreviated names and teams. */
+  @FunctionalInterface
+  interface TeamCsvWriter {
+    void write(Writer writer, List&lt;NameAndTeam&gt; entries, int columns) throws IOException;
+  }
+
+  /**
+   * Shared response for the compact team CSV downloads: looks up the course, validates the column
+   * count, loads the ROSTER and MANUAL students sorted by first name, abbreviates their names and
+   * streams the table written by the given writer.
+   *
+   * @param courseId the course id
+   * @param columns the number of column pairs, at least 1
+   * @param suffix the file name suffix, e.g. &quot;name2team&quot; gives &quot;&amp;lt;courseName&amp;gt;_name2team.csv&quot;
+   * @param csvWriter writes the table
+   * @return the streaming CSV response
+   * @throws EntityNotFoundException if the course does not exist
+   * @throws IllegalArgumentException if columns is less than 1
+   */
+  private ResponseEntity&lt;StreamingResponseBody&gt; teamCsvResponse(
+      Long courseId, int columns, String suffix, TeamCsvWriter csvWriter)
+      throws EntityNotFoundException {
+<span class="fc" id="L341">    Course course =</span>
+        courseRepository
+<span class="fc" id="L343">            .findById(courseId)</span>
+<span class="fc" id="L344">            .orElseThrow(() -&gt; new EntityNotFoundException(Course.class, courseId));</span>
+<span class="fc bfc" id="L345" title="All 2 branches covered.">    if (columns &lt; 1) {</span>
+<span class="fc" id="L346">      throw new IllegalArgumentException(&quot;columns must be at least 1&quot;);</span>
+    }
+<span class="fc" id="L348">    StreamingResponseBody stream =</span>
+        (outputStream) -&gt; {
+<span class="fc" id="L350">          List&lt;RosterStudent&gt; rosterStudents =</span>
+              rosterStudentRepository
+<span class="fc" id="L352">                  .findByCourseIdAndRosterStatusInOrderByFirstNameAscLastNameAscIgnoreCase(</span>
+<span class="fc" id="L353">                      courseId, List.of(RosterStatus.ROSTER, RosterStatus.MANUAL));</span>
+<span class="fc" id="L354">          List&lt;NameAndTeam&gt; entries = teamCsvService.nameAndTeams(rosterStudents);</span>
+<span class="fc" id="L355">          try (Writer writer = new OutputStreamWriter(outputStream, StandardCharsets.UTF_8)) {</span>
+<span class="fc" id="L356">            csvWriter.write(writer, entries, columns);</span>
+          }
+<span class="fc" id="L358">        };</span>
+
+<span class="fc" id="L360">    return ResponseEntity.ok()</span>
+<span class="fc" id="L361">        .contentType(MediaType.parseMediaType(&quot;text/csv; charset=UTF-8&quot;))</span>
+<span class="fc" id="L362">        .header(</span>
+            HttpHeaders.CONTENT_DISPOSITION,
+<span class="fc" id="L364">            String.format(&quot;attachment;filename=%s_%s.csv&quot;, course.getCourseName(), suffix))</span>
+<span class="fc" id="L365">        .header(HttpHeaders.CONTENT_TYPE, &quot;text/csv; charset=UTF-8&quot;)</span>
+<span class="fc" id="L366">        .header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, HttpHeaders.CONTENT_DISPOSITION)</span>
+<span class="fc" id="L367">        .body(stream);</span>
+  }
+
+  @Override
+  public Object handleEntityNotFoundException(Throwable e) {
+<span class="fc" id="L372">    Map&lt;String, String&gt; response =</span>
+<span class="fc" id="L373">        Map.of(</span>
+<span class="fc" id="L374">            &quot;type&quot;, e.getClass().getSimpleName(),</span>
+<span class="fc" id="L375">            &quot;message&quot;, e.getMessage());</span>
+<span class="fc" id="L376">    return ResponseEntity.status(HttpStatus.NOT_FOUND)</span>
+<span class="fc" id="L377">        .contentType(MediaType.APPLICATION_JSON)</span>
+<span class="fc" id="L378">        .body(response);</span>
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>
