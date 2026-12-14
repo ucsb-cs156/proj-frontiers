@@ -1,0 +1,44 @@
+# Dependabot version updates: opens pull requests that bump dependencies
+# to newer minor and patch versions. Major version bumps are left to be
+# done by hand.
+#
+# Please see the documentation for all configuration options:
+# https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
+
+version: 2
+updates:
+  # Backend: Maven dependencies in `pom.xml`
+  - package-ecosystem: "maven"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    allow:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-patch"
+          - "version-update:semver-minor"
+    open-pull-requests-limit: 5
+
+  # Frontend: npm dependencies in `frontend/package.json`
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+    allow:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-patch"
+          - "version-update:semver-minor"
+    open-pull-requests-limit: 5
+
+  # Docker: base images in the `Dockerfile` in the root directory
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    allow:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-patch"
+          - "version-update:semver-minor"
+    open-pull-requests-limit: 5
