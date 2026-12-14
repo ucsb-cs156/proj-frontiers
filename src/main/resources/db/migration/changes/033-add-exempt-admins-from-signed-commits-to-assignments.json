@@ -1,0 +1,27 @@
+{ "databaseChangeLog": [
+  {
+    "changeSet": {
+      "id": "033-add-exempt-admins-from-signed-commits-to-assignments",
+      "author": "pconrad",
+      "changes": [
+        {
+          "addColumn": {
+            "tableName": "ASSIGNMENTS",
+            "columns": [
+              {
+                "column": {
+                  "name": "EXEMPT_ADMINS_FROM_SIGNED_COMMITS",
+                  "type": "BOOLEAN",
+                  "defaultValueBoolean": false,
+                  "constraints": {
+                    "nullable": false
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+]}

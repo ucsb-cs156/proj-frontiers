@@ -439,9 +439,9 @@ public class CreateTeamRepositoriesJobTest {
         Done""";
     assertEquals(expected, jobStarted.getLog());
     verify(service, times(1))
-        .setSignedCommitsRequired(eq(course), eq("repo-prefix-test-team1"), eq(true));
+        .setSignedCommitsRequired(eq(course), eq("repo-prefix-test-team1"), eq(true), isNull());
     verify(service, times(1))
-        .setSignedCommitsRequired(eq(course), eq("repo-prefix-test-team2"), eq(true));
+        .setSignedCommitsRequired(eq(course), eq("repo-prefix-test-team2"), eq(true), isNull());
   }
 
   @Test
@@ -455,9 +455,9 @@ public class CreateTeamRepositoriesJobTest {
 
     assertTrue(jobStarted.getLog().contains("\nrequireSignedCommit=false\n"));
     verify(service, times(1))
-        .setSignedCommitsRequired(eq(course), eq("repo-prefix-test-team1"), eq(false));
+        .setSignedCommitsRequired(eq(course), eq("repo-prefix-test-team1"), eq(false), isNull());
     verify(service, times(1))
-        .setSignedCommitsRequired(eq(course), eq("repo-prefix-test-team2"), eq(false));
+        .setSignedCommitsRequired(eq(course), eq("repo-prefix-test-team2"), eq(false), isNull());
   }
 
   @Test
@@ -470,7 +470,66 @@ public class CreateTeamRepositoriesJobTest {
     signedCommitsJob(course, null).build().accept(ctx);
 
     assertFalse(jobStarted.getLog().contains("requireSignedCommit"));
-    verify(service, never()).setSignedCommitsRequired(any(), any(), anyBoolean());
+    verify(service, never()).setSignedCommitsRequired(any(), any(), anyBoolean(), any());
+  }
+
+  @Test
+  public void exemptAdminsFromSignedCommits_true_is_logged_and_applied_to_the_repos()
+      throws Exception {
+    Team team1 = Team.builder().name("test-team1").build();
+    Team team2 = Team.builder().name("test-team2").build();
+    Course course = courseWithTwoTeams(team1, team2);
+
+    signedCommitsJob(course, true).exemptAdminsFromSignedCommits(true).build().accept(ctx);
+
+    String expected =
+        """
+        Creating team repositories...
+        repositoryPrefix=repo-prefix
+        isPrivate=false
+        permissions=WRITE
+        teamRegex=null
+        requireSignedCommit=true
+        exemptAdminsFromSignedCommits=true
+         created repo repo-prefix-test-team1
+          updated repo repo-prefix-test-team2
+        Summary:
+           1 repos created
+           1 repos updated
+           2 repos total
+        Done""";
+    assertEquals(expected, jobStarted.getLog());
+    verify(service, times(1))
+        .setSignedCommitsRequired(eq(course), eq("repo-prefix-test-team1"), eq(true), eq(true));
+    verify(service, times(1))
+        .setSignedCommitsRequired(eq(course), eq("repo-prefix-test-team2"), eq(true), eq(true));
+  }
+
+  @Test
+  public void exemptAdminsFromSignedCommits_false_is_logged_and_takes_the_exemption_away()
+      throws Exception {
+    Team team1 = Team.builder().name("test-team1").build();
+    Team team2 = Team.builder().name("test-team2").build();
+    Course course = courseWithTwoTeams(team1, team2);
+
+    signedCommitsJob(course, true).exemptAdminsFromSignedCommits(false).build().accept(ctx);
+
+    assertTrue(jobStarted.getLog().contains("\nexemptAdminsFromSignedCommits=false\n"));
+    verify(service, times(1))
+        .setSignedCommitsRequired(eq(course), eq("repo-prefix-test-team1"), eq(true), eq(false));
+    verify(service, times(1))
+        .setSignedCommitsRequired(eq(course), eq("repo-prefix-test-team2"), eq(true), eq(false));
+  }
+
+  @Test
+  public void exemptAdminsFromSignedCommits_null_is_not_logged() throws Exception {
+    Team team1 = Team.builder().name("test-team1").build();
+    Team team2 = Team.builder().name("test-team2").build();
+    Course course = courseWithTwoTeams(team1, team2);
+
+    signedCommitsJob(course, true).build().accept(ctx);
+
+    assertFalse(jobStarted.getLog().contains("exemptAdminsFromSignedCommits"));
   }
 
   @Test
@@ -487,7 +546,7 @@ public class CreateTeamRepositoriesJobTest {
                 "{\"message\":\"Resource not accessible by integration\"}".getBytes(),
                 null))
         .when(service)
-        .setSignedCommitsRequired(eq(course), eq("repo-prefix-test-team1"), eq(true));
+        .setSignedCommitsRequired(eq(course), eq("repo-prefix-test-team1"), eq(true), isNull());
 
     signedCommitsJob(course, true).build().accept(ctx);
 
@@ -511,7 +570,7 @@ public class CreateTeamRepositoriesJobTest {
     assertEquals(expected, jobStarted.getLog());
     // it went on to the next repo
     verify(service, times(1))
-        .setSignedCommitsRequired(eq(course), eq("repo-prefix-test-team2"), eq(true));
+        .setSignedCommitsRequired(eq(course), eq("repo-prefix-test-team2"), eq(true), isNull());
   }
 
   @Test
@@ -524,7 +583,7 @@ public class CreateTeamRepositoriesJobTest {
             HttpClientErrorException.create(
                 HttpStatus.NOT_FOUND, "Not Found", HttpHeaders.EMPTY, new byte[0], null))
         .when(service)
-        .setSignedCommitsRequired(eq(course), eq("repo-prefix-test-team2"), eq(false));
+        .setSignedCommitsRequired(eq(course), eq("repo-prefix-test-team2"), eq(false), isNull());
 
     signedCommitsJob(course, false).build().accept(ctx);
 
@@ -547,7 +606,7 @@ public class CreateTeamRepositoriesJobTest {
 
     signedCommitsJob(course, true).build().accept(ctx);
 
-    verify(service, never()).setSignedCommitsRequired(any(), any(), anyBoolean());
+    verify(service, never()).setSignedCommitsRequired(any(), any(), anyBoolean(), any());
     assertFalse(jobStarted.getLog().contains("could not"));
   }
 

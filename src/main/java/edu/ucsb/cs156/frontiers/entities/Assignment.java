@@ -86,6 +86,13 @@ public class Assignment {
   private boolean requireSignedCommit;
 
   /**
+   * TEAM assignments only: whether admins (owners) of the GitHub organization are exempt from
+   * {@link #requireSignedCommit}, so that course staff can push starter code whose history has
+   * unsigned commits. It has no effect unless signed commits are required.
+   */
+  private boolean exemptAdminsFromSignedCommits;
+
+  /**
    * TEAM assignments only: whether pull requests on the repositories created for this assignment
    * are restricted to users with Write access. The assignment's job applies the setting, and if
    * this is false it lifts the restriction.

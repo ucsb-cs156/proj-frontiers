@@ -91,6 +91,8 @@ public class AssignmentsController extends ApiController {
    * @param createReposFor INDIVIDUAL only: whom to create repositories for
    * @param teamRegex TEAM only: only teams whose names match get a repository
    * @param requireSignedCommit whether the repositories must require signed commits (default false)
+   * @param exemptAdminsFromSignedCommits TEAM only: whether admins of the GitHub organization are
+   *     exempt from the signed commits requirement (default false)
    * @param restrictPrsToContributors TEAM only: whether pull requests are restricted to users with
    *     Write access (default false)
    * @return the created assignment, with the id of the job as its last job id, and that job
@@ -109,6 +111,8 @@ public class AssignmentsController extends ApiController {
       @Parameter(name = "teamRegex") @RequestParam(required = false) String teamRegex,
       @Parameter(name = "requireSignedCommit") @RequestParam(required = false)
           Boolean requireSignedCommit,
+      @Parameter(name = "exemptAdminsFromSignedCommits") @RequestParam(required = false)
+          Boolean exemptAdminsFromSignedCommits,
       @Parameter(name = "restrictPrsToContributors") @RequestParam(required = false)
           Boolean restrictPrsToContributors)
       throws EntityNotFoundException {
@@ -122,6 +126,7 @@ public class AssignmentsController extends ApiController {
         createReposFor,
         teamRegex,
         requireSignedCommit,
+        exemptAdminsFromSignedCommits,
         restrictPrsToContributors);
     requireLinkedOrganization(course);
 
@@ -143,6 +148,9 @@ public class AssignmentsController extends ApiController {
    * @param teamRegex TEAM only: only teams whose names match get a repository
    * @param requireSignedCommit whether the repositories must require signed commits; if it is not
    *     given the assignment keeps its setting
+   * @param exemptAdminsFromSignedCommits TEAM only: whether admins of the GitHub organization are
+   *     exempt from the signed commits requirement; if it is not given the assignment keeps its
+   *     setting
    * @param restrictPrsToContributors TEAM only: whether pull requests are restricted to users with
    *     Write access; if it is not given the assignment keeps its setting
    * @return the updated assignment, with the id of the job as its last job id, and that job
@@ -161,6 +169,8 @@ public class AssignmentsController extends ApiController {
       @Parameter(name = "teamRegex") @RequestParam(required = false) String teamRegex,
       @Parameter(name = "requireSignedCommit") @RequestParam(required = false)
           Boolean requireSignedCommit,
+      @Parameter(name = "exemptAdminsFromSignedCommits") @RequestParam(required = false)
+          Boolean exemptAdminsFromSignedCommits,
       @Parameter(name = "restrictPrsToContributors") @RequestParam(required = false)
           Boolean restrictPrsToContributors)
       throws EntityNotFoundException {
@@ -174,6 +184,7 @@ public class AssignmentsController extends ApiController {
         createReposFor,
         teamRegex,
         requireSignedCommit,
+        exemptAdminsFromSignedCommits,
         restrictPrsToContributors);
     requireLinkedOrganization(course);
 
@@ -261,6 +272,7 @@ public class AssignmentsController extends ApiController {
       RepositoryCreationOption createReposFor,
       String teamRegex,
       Boolean requireSignedCommit,
+      Boolean exemptAdminsFromSignedCommits,
       Boolean restrictPrsToContributors) {
     String normalizedPrefix = repoPrefix.strip();
     if (normalizedPrefix.isEmpty()) {
@@ -296,6 +308,9 @@ public class AssignmentsController extends ApiController {
     if (requireSignedCommit != null) {
       assignment.setRequireSignedCommit(requireSignedCommit);
     }
+    if (exemptAdminsFromSignedCommits != null) {
+      assignment.setExemptAdminsFromSignedCommits(exemptAdminsFromSignedCommits);
+    }
     if (restrictPrsToContributors != null) {
       assignment.setRestrictPrsToContributors(restrictPrsToContributors);
     }
@@ -317,6 +332,7 @@ public class AssignmentsController extends ApiController {
               .permissions(permissions)
               .teamRegex(assignment.getTeamRegex())
               .requireSignedCommit(assignment.getRequireSignedCommit())
+              .exemptAdminsFromSignedCommits(assignment.getExemptAdminsFromSignedCommits())
               .restrictPrsToContributors(assignment.getRestrictPrsToContributors())
               .build());
     }

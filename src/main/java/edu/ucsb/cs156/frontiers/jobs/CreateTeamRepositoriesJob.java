@@ -31,6 +31,14 @@ public class CreateTeamRepositoriesJob implements JobContextConsumer {
   Boolean requireSignedCommit;
 
   /**
+   * Whether admins of the GitHub organization are exempt from the signed commits requirement: true
+   * lets them bypass the ruleset, false lets nobody bypass it. Null, as for a caller that does not
+   * manage this, does not tell GitHub who can bypass it. It only matters if signed commits are
+   * required.
+   */
+  Boolean exemptAdminsFromSignedCommits;
+
+  /**
    * Whether pull requests on the repositories are restricted to users with Write access: true
    * restricts them, false lifts the restriction. Null, as for a caller that does not manage this,
    * leaves the repositories' setting alone.
@@ -56,6 +64,9 @@ public class CreateTeamRepositoriesJob implements JobContextConsumer {
     ctx.log("teamRegex=" + teamRegex);
     if (requireSignedCommit != null) {
       ctx.log("requireSignedCommit=" + requireSignedCommit);
+    }
+    if (exemptAdminsFromSignedCommits != null) {
+      ctx.log("exemptAdminsFromSignedCommits=" + exemptAdminsFromSignedCommits);
     }
     if (restrictPrsToContributors != null) {
       ctx.log("restrictPrsToContributors=" + restrictPrsToContributors);
@@ -128,7 +139,8 @@ public class CreateTeamRepositoriesJob implements JobContextConsumer {
       return true;
     }
     try {
-      repositoryService.setSignedCommitsRequired(course, repoName, requireSignedCommit);
+      repositoryService.setSignedCommitsRequired(
+          course, repoName, requireSignedCommit, exemptAdminsFromSignedCommits);
       return true;
     } catch (HttpStatusCodeException e) {
       ctx.log(

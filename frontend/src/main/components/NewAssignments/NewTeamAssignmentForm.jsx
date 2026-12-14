@@ -18,17 +18,21 @@ export default function NewTeamAssignmentForm({
     register,
     formState: { errors },
     handleSubmit,
+    watch,
   } = useForm({
     defaultValues: {
       isPrivate: false,
       permission: "MAINTAIN",
       requireSignedCommit: false,
+      exemptAdminsFromSignedCommits: false,
       restrictPrsToContributors: false,
       teamRegex: DEFAULT_TEAM_REGEX,
       ...initialContents,
     },
   });
   // Stryker restore all
+
+  const signedCommitsRequired = watch("requireSignedCommit");
 
   return (
     <Form onSubmit={handleSubmit(submitAction)} data-testid={testIdPrefix}>
@@ -86,6 +90,24 @@ export default function NewTeamAssignmentForm({
           Repositories get a ruleset that requires signed commits on every
           branch except gh-pages. When this is off, that ruleset is removed from
           them.
+        </Form.Text>
+      </Form.Group>
+      <Form.Group className="mb-3">
+        <Form.Check
+          id="exemptAdminsFromSignedCommits"
+          type="checkbox"
+          label="Exempt Organization Admins from Signed Commits"
+          disabled={!signedCommitsRequired}
+          data-testid={`${testIdPrefix}-exemptAdminsFromSignedCommits`}
+          {...register("exemptAdminsFromSignedCommits")}
+        />
+        <Form.Text
+          muted
+          data-testid={`${testIdPrefix}-exemptAdminsFromSignedCommits-help`}
+        >
+          Lets owners of the GitHub organization, such as course staff, push
+          unsigned commits, for example starter code with an older history. Only
+          applies when signed commits are required.
         </Form.Text>
       </Form.Group>
       <Form.Group className="mb-3">

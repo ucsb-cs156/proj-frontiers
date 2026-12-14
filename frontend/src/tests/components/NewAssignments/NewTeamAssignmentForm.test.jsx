@@ -57,6 +57,60 @@ describe("NewTeamAssignmentForm tests", () => {
     expect(screen.getByTestId(`${testId}-requireSignedCommit`)).toBeChecked();
   });
 
+  test("has an unchecked checkbox to exempt admins from signed commits, that says what it does", () => {
+    render(<NewTeamAssignmentForm submitAction={vi.fn()} />);
+
+    const checkbox = screen.getByTestId(
+      `${testId}-exemptAdminsFromSignedCommits`,
+    );
+    expect(
+      screen.getByLabelText("Exempt Organization Admins from Signed Commits"),
+    ).toBe(checkbox);
+    expect(checkbox).toHaveAttribute("type", "checkbox");
+    expect(checkbox).not.toBeChecked();
+    expect(
+      screen.getByTestId(`${testId}-exemptAdminsFromSignedCommits-help`),
+    ).toHaveTextContent(
+      "Lets owners of the GitHub organization, such as course staff, push unsigned commits, for example starter code with an older history. Only applies when signed commits are required.",
+    );
+  });
+
+  test("admins can only be exempted while signed commits are required", async () => {
+    render(<NewTeamAssignmentForm submitAction={vi.fn()} />);
+
+    const requireSwitch = screen.getByTestId(`${testId}-requireSignedCommit`);
+    const checkbox = screen.getByTestId(
+      `${testId}-exemptAdminsFromSignedCommits`,
+    );
+    expect(checkbox).toBeDisabled();
+
+    fireEvent.click(requireSwitch);
+    await waitFor(() => expect(checkbox).toBeEnabled());
+
+    fireEvent.click(requireSwitch);
+    await waitFor(() => expect(checkbox).toBeDisabled());
+  });
+
+  test("shows that admins are exempt when initialContents say so", () => {
+    render(
+      <NewTeamAssignmentForm
+        submitAction={vi.fn()}
+        initialContents={{
+          repoPrefix: "proj",
+          teamRegex: ".*",
+          requireSignedCommit: true,
+          exemptAdminsFromSignedCommits: true,
+        }}
+      />,
+    );
+
+    const checkbox = screen.getByTestId(
+      `${testId}-exemptAdminsFromSignedCommits`,
+    );
+    expect(checkbox).toBeChecked();
+    expect(checkbox).toBeEnabled();
+  });
+
   test("has an unchecked Restrict PRs to Contibutors checkbox with a tooltip", async () => {
     const user = userEvent.setup();
     render(<NewTeamAssignmentForm submitAction={vi.fn()} />);
@@ -183,6 +237,7 @@ describe("NewTeamAssignmentForm tests", () => {
       isPrivate: false,
       permission: "MAINTAIN",
       requireSignedCommit: false,
+      exemptAdminsFromSignedCommits: false,
       restrictPrsToContributors: false,
       teamRegex: ".*",
     });
@@ -209,6 +264,9 @@ describe("NewTeamAssignmentForm tests", () => {
     });
     fireEvent.click(screen.getByTestId(`${testId}-isPrivate`));
     fireEvent.click(screen.getByTestId(`${testId}-requireSignedCommit`));
+    fireEvent.click(
+      screen.getByTestId(`${testId}-exemptAdminsFromSignedCommits`),
+    );
     fireEvent.click(screen.getByTestId(`${testId}-restrictPrsToContributors`));
     fireEvent.change(screen.getByTestId(`${testId}-permission`), {
       target: { value: "READ" },
@@ -224,6 +282,7 @@ describe("NewTeamAssignmentForm tests", () => {
       isPrivate: true,
       permission: "READ",
       requireSignedCommit: true,
+      exemptAdminsFromSignedCommits: true,
       restrictPrsToContributors: true,
       teamRegex: "s26-0[1-3]",
     });

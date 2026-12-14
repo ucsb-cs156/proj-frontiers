@@ -242,6 +242,24 @@ public class RepositoryService {
   public static final String SIGNED_COMMITS_RULESET_NAME = "Require Signed Commits";
 
   /**
+   * The entry of a ruleset's bypass list that lets every owner of the organization bypass the
+   * ruleset. GitHub ignores the actor_id for this type of actor; 1 is the conventional value.
+   */
+  private static final Map<String, Object> ORGANIZATION_ADMINS_BYPASS =
+      Map.of("actor_id", 1, "actor_type", "OrganizationAdmin", "bypass_mode", "always");
+
+  /**
+   * Makes a repository require signed commits, or not, without telling GitHub who can bypass the
+   * requirement.
+   *
+   * @see #setSignedCommitsRequired(Course, String, boolean, Boolean)
+   */
+  public void setSignedCommitsRequired(Course course, String repositoryName, boolean required)
+      throws NoSuchAlgorithmException, InvalidKeySpecException, JsonProcessingException {
+    setSignedCommitsRequired(course, repositoryName, required, null);
+  }
+
+  /**
    * Makes a repository require signed commits, or not, by giving it a ruleset named {@value
    * #SIGNED_COMMITS_RULESET_NAME}, or removing that ruleset. The ruleset requires signatures on
    * every branch except gh-pages, and is active.
@@ -260,10 +278,15 @@ public class RepositoryService {
    * @param course the course whose organization the repository belongs to
    * @param repositoryName the name of the repository
    * @param required whether commits must be signed
+   * @param exemptAdmins whether admins (owners) of the organization are exempt, so that they can
+   *     push unsigned commits: true puts them, and nobody else, on the ruleset's bypass list; false
+   *     empties that list; null leaves it out of the request. It has no effect if commits need not
+   *     be signed.
    * @throws HttpStatusCodeException if GitHub refuses a request, for example because the GitHub App
    *     is not allowed to administer repositories
    */
-  public void setSignedCommitsRequired(Course course, String repositoryName, boolean required)
+  public void setSignedCommitsRequired(
+      Course course, String repositoryName, boolean required, Boolean exemptAdmins)
       throws NoSuchAlgorithmException, InvalidKeySpecException, JsonProcessingException {
     String token = jwtService.getInstallationToken(course);
     String rulesetsEndpoint =
@@ -304,6 +327,9 @@ public class RepositoryService {
             "ref_name",
             Map.of("include", List.of("~ALL"), "exclude", List.of("refs/heads/gh-pages"))));
     body.put("rules", List.of(Map.of("type", "required_signatures")));
+    if (exemptAdmins != null) {
+      body.put("bypass_actors", exemptAdmins ? List.of(ORGANIZATION_ADMINS_BYPASS) : List.of());
+    }
     HttpEntity<String> entity =
         new HttpEntity<>(mapper.writeValueAsString(body), githubHeaders(token));
     if (existingId == null) {

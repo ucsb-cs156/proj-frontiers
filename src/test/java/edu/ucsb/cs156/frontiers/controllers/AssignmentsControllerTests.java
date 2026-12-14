@@ -215,17 +215,18 @@ public class AssignmentsControllerTests extends ControllerTestCase {
     List<Map<String, Object>> body =
         mapper.readValue(response.getResponse().getContentAsString(), List.class);
     assertEquals(
-        Map.of(
-            "id", 1,
-            "repoPrefix", "hw1",
-            "asnType", "INDIVIDUAL",
-            "visibility", "PUBLIC",
-            "permission", "READ",
-            "createReposFor", "STUDENTS_ONLY",
-            "teamRegex", "",
-            "lastJobId", 12,
-            "requireSignedCommit", false,
-            "restrictPrsToContributors", false),
+        Map.ofEntries(
+            Map.entry("id", 1),
+            Map.entry("repoPrefix", "hw1"),
+            Map.entry("asnType", "INDIVIDUAL"),
+            Map.entry("visibility", "PUBLIC"),
+            Map.entry("permission", "READ"),
+            Map.entry("createReposFor", "STUDENTS_ONLY"),
+            Map.entry("teamRegex", ""),
+            Map.entry("lastJobId", 12),
+            Map.entry("requireSignedCommit", false),
+            Map.entry("exemptAdminsFromSignedCommits", false),
+            Map.entry("restrictPrsToContributors", false)),
         withNullsAsEmpty(body.get(0)));
   }
 
@@ -1183,6 +1184,104 @@ public class AssignmentsControllerTests extends ControllerTestCase {
     // launching does not change the setting
     assertEquals(true, individual.getRequireSignedCommit());
     assertEquals(false, team.getRequireSignedCommit());
+  }
+
+  // ---- exemptAdminsFromSignedCommits ----
+
+  private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder putTeamExempt(
+      String exemptAdminsFromSignedCommits) {
+    var request =
+        putRequest("6")
+            .param("repoPrefix", "proj")
+            .param("visibility", "PUBLIC")
+            .param("permission", "READ")
+            .param("teamRegex", "team-.*");
+    return exemptAdminsFromSignedCommits == null
+        ? request
+        : request.param("exemptAdminsFromSignedCommits", exemptAdminsFromSignedCommits);
+  }
+
+  @Test
+  @WithInstructorCoursePermissions
+  public void post_team_assignment_does_not_exempt_admins_unless_asked_to() throws Exception {
+    mockMvc.perform(postTeam("true")).andExpect(status().isOk());
+
+    ArgumentCaptor<Assignment> saved = ArgumentCaptor.forClass(Assignment.class);
+    verify(assignmentRepository, times(1)).save(saved.capture());
+    assertEquals(false, saved.getValue().getExemptAdminsFromSignedCommits());
+    CreateTeamRepositoriesJob started =
+        assertInstanceOf(CreateTeamRepositoriesJob.class, launchedJob());
+    // false, not null: the job takes away any exemption that the repos have
+    assertEquals(false, ReflectionTestUtils.getField(started, "exemptAdminsFromSignedCommits"));
+  }
+
+  @Test
+  @WithInstructorCoursePermissions
+  public void post_team_assignment_can_exempt_admins_from_signed_commits() throws Exception {
+    mockMvc
+        .perform(postTeam("true").param("exemptAdminsFromSignedCommits", "true"))
+        .andExpect(status().isOk());
+
+    ArgumentCaptor<Assignment> saved = ArgumentCaptor.forClass(Assignment.class);
+    verify(assignmentRepository, times(1)).save(saved.capture());
+    assertEquals(true, saved.getValue().getExemptAdminsFromSignedCommits());
+    CreateTeamRepositoriesJob started =
+        assertInstanceOf(CreateTeamRepositoriesJob.class, launchedJob());
+    assertEquals(true, ReflectionTestUtils.getField(started, "exemptAdminsFromSignedCommits"));
+  }
+
+  @Test
+  @WithInstructorCoursePermissions
+  public void put_can_set_and_clear_exemptAdminsFromSignedCommits() throws Exception {
+    Assignment team = team(6L, "proj", "team-.*");
+    when(assignmentRepository.findById(eq(6L))).thenReturn(Optional.of(team));
+
+    mockMvc.perform(putTeamExempt("true")).andExpect(status().isOk());
+    assertEquals(true, team.getExemptAdminsFromSignedCommits());
+    assertEquals(
+        true,
+        ReflectionTestUtils.getField(
+            assertInstanceOf(CreateTeamRepositoriesJob.class, launchedJob()),
+            "exemptAdminsFromSignedCommits"));
+
+    org.mockito.Mockito.clearInvocations(jobService);
+    mockMvc.perform(putTeamExempt("false")).andExpect(status().isOk());
+    assertEquals(false, team.getExemptAdminsFromSignedCommits());
+    assertEquals(
+        false,
+        ReflectionTestUtils.getField(
+            assertInstanceOf(CreateTeamRepositoriesJob.class, launchedJob()),
+            "exemptAdminsFromSignedCommits"));
+  }
+
+  @Test
+  @WithInstructorCoursePermissions
+  public void put_without_exemptAdminsFromSignedCommits_keeps_the_setting() throws Exception {
+    Assignment team = team(6L, "proj", "team-.*");
+    team.setExemptAdminsFromSignedCommits(true);
+    when(assignmentRepository.findById(eq(6L))).thenReturn(Optional.of(team));
+
+    mockMvc.perform(putTeamExempt(null)).andExpect(status().isOk());
+
+    assertEquals(true, team.getExemptAdminsFromSignedCommits());
+  }
+
+  @Test
+  @WithInstructorCoursePermissions
+  public void launch_gives_the_team_job_the_exemptAdminsFromSignedCommits_the_assignment_has()
+      throws Exception {
+    Assignment team = team(6L, "proj", "team-.*");
+    team.setExemptAdminsFromSignedCommits(true);
+    when(assignmentRepository.findById(eq(6L))).thenReturn(Optional.of(team));
+
+    mockMvc.perform(launchRequest("1", "6")).andExpect(status().isOk());
+
+    assertEquals(
+        true,
+        ReflectionTestUtils.getField(
+            assertInstanceOf(CreateTeamRepositoriesJob.class, launchedJob()),
+            "exemptAdminsFromSignedCommits"));
+    assertEquals(true, team.getExemptAdminsFromSignedCommits());
   }
 
   // ---- restrictPrsToContributors ----
