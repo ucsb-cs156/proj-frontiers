@@ -86,4 +86,16 @@ public class InstructorStaffServiceDatabaseTests {
 
     assertEquals(1, staffOf(course).size());
   }
+
+  @Test
+  public void instructorAlreadyStaffInAnotherLetterCaseIsNotAddedAgain() {
+    Course course = saveCourse("CS1", "Prof@ucsb.edu");
+    saveStaff(course, "prof@UCSB.edu");
+
+    instructorStaffService.ensureAllInstructorsAreStaff();
+
+    List<CourseStaff> staff = staffOf(course);
+    assertEquals(1, staff.size());
+    assertEquals("prof@UCSB.edu", staff.get(0).getEmail());
+  }
 }

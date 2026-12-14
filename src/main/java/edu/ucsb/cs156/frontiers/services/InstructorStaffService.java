@@ -8,9 +8,11 @@ import edu.ucsb.cs156.frontiers.repositories.CourseRepository;
 import edu.ucsb.cs156.frontiers.repositories.CourseStaffRepository;
 import edu.ucsb.cs156.frontiers.repositories.UserRepository;
 import java.util.Optional;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /** Keeps the instructor of each course listed as one of that course's staff members. */
+@Slf4j
 @Service
 public class InstructorStaffService {
 
@@ -27,13 +29,16 @@ public class InstructorStaffService {
     this.userRepository = userRepository;
   }
 
-  /** Adds the course's instructor as a staff member, unless they already are one. */
+  /**
+   * Adds the course's instructor as a staff member, unless they already are one (in any letter
+   * case). Does nothing for a course without an instructor email.
+   */
   public void ensureInstructorIsStaff(Course course) {
     String email = course.getInstructorEmail();
-    if (email == null) {
+    if (email == null || email.isBlank()) {
       return;
     }
-    if (courseStaffRepository.existsByEmailAndCourse(email, course)) {
+    if (courseStaffRepository.existsByCourseAndEmailIgnoreCase(course, email)) {
       return;
     }
     Optional<User> user = userRepository.findByEmail(email);
@@ -50,10 +55,17 @@ public class InstructorStaffService {
     courseStaffRepository.save(staff);
   }
 
-  /** Checks every course and fixes any where the instructor is not a staff member. */
+  /**
+   * Checks every course and fixes any where the instructor is not a staff member. An error on one
+   * course is logged, and does not stop the others.
+   */
   public void ensureAllInstructorsAreStaff() {
     for (Course course : courseRepository.findAll()) {
-      ensureInstructorIsStaff(course);
+      try {
+        ensureInstructorIsStaff(course);
+      } catch (Exception e) {
+        log.error("Error adding instructor as staff for course id {}:", course.getId(), e);
+      }
     }
   }
 }
