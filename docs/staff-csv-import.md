@@ -10,9 +10,10 @@ The result includes `count` (staff successfully added) and `errors` (objects wit
 was rejected; callers must inspect both fields. The Staff tab shows both counts
 and a table of errors, including when zero staff were added.
 
-Names and emails are stripped of surrounding whitespace. Email comparisons are
-case-sensitive and scoped to the course, matching the database rule from issue
-#39. Existing records, account links, GitHub details, and membership statuses
+Names and emails are stripped of surrounding whitespace. Email comparisons
+ignore upper and lower case and are scoped to the course; emails are stored as
+written in the file. The database constraint itself is still case-sensitive, see
+[README_Course_Staff_Uniqueness.md](README_Course_Staff_Uniqueness.md). Existing records, account links, GitHub details, and membership statuses
 are preserved. Each occurrence of a repeated valid email after the first is
 reported as a duplicate within the file. A row rejected for invalid fields does
 not prevent a later corrected row for that email from being imported.
@@ -56,7 +57,7 @@ Unrelated database errors are not reported as duplicates.
 Controller tests cover parsing, authorization, field validation, existing-roster
 and within-file duplicates, mixed and zero-added results, and a concurrent
 uniqueness failure. Real database tests verify transaction recovery, preservation
-of staff/account links, independent courses, case-sensitive matching, and atomic
+of staff/account links, independent courses, case-insensitive matching, and atomic
 account attachment. Frontend tests cover upload results, retry, cache refresh,
 clearing old results, and disabled controls while a request is pending. Storybook
 includes all-valid, mixed-result, all-rejected, and file-error examples.

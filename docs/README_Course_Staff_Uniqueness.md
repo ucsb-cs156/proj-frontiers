@@ -7,15 +7,23 @@ for inserts and updates, including writes that bypass the controllers.
 ## Email comparison
 
 The constraint compares the **stored email exactly, including case**, consistent
-with the existing repository lookups and the application's H2 and PostgreSQL
-databases. `staff@example.com` and `Staff@example.com` remain distinct. This
-migration does not lowercase or rewrite existing emails.
+with the application's H2 and PostgreSQL databases. To the constraint,
+`staff@example.com` and `Staff@example.com` are distinct. This migration does not
+lowercase or rewrite existing emails.
+
+The application is stricter: adding one staff member and uploading a staff CSV
+both check for an existing email **ignoring case** before saving
+(`CourseStaffRepository.existsByCourseAndEmailIgnoreCase`), so neither adds
+`Staff@example.com` to a course that has `staff@example.com`. Emails are still
+stored as entered. The constraint is the backstop for two requests that add the
+same email at the same moment; it does not catch the rare case where those two
+emails differ in case. Rows that already differ only in case are left alone.
 
 The manual-add endpoint already calls Java `String.strip()` on email; the CSV
 upload endpoint calls `String.trim()`. Both remove surrounding ASCII whitespace;
 `strip()` also handles Unicode whitespace. These existing behaviors are unchanged.
 Callers should trim emails before comparing or storing them and compare using
-the trimmed, case-sensitive value. This constraint is not a new normalization
+the trimmed value, ignoring case. This constraint is not a new normalization
 rule: a direct database writer must also trim its input. Historical untrimmed
 values are not silently rewritten.
 
@@ -87,7 +95,7 @@ If it returns rows:
 
 Run `mvn -Dtest=CourseStaffUniqueConstraintMigrationTests test`. These tests run
 the application's real Liquibase changelog against an isolated H2 database. They
-check direct insert/update rejection, cross-course reuse, case sensitivity,
+check direct insert/update rejection, cross-course reuse, the constraint's case sensitivity,
 nullable legacy values, preservation of existing account links, halting without
 data loss for both matching and conflicting duplicates, and successful retry
 after an explicit correction. The schema-validation workflow also compares the

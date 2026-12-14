@@ -383,8 +383,8 @@ public class CourseStaffCSVControllerTests extends ControllerTestCase {
   @WithInstructorCoursePermissions
   void mixed_rows_save_valid_staff_and_identify_each_rejected_record() throws Exception {
     Course course = stubCourse();
-    when(courseStaffRepository.findByEmailAndCourse("existing@example.com", course))
-        .thenReturn(Optional.of(CourseStaff.builder().id(99L).firstName("Preserved").build()));
+    when(courseStaffRepository.existsByCourseAndEmailIgnoreCase(course, "existing@example.com"))
+        .thenReturn(true);
 
     upload(
             """
@@ -455,8 +455,8 @@ public class CourseStaffCSVControllerTests extends ControllerTestCase {
   @WithInstructorCoursePermissions
   void all_rejected_rows_return_zero_count_and_every_error() throws Exception {
     Course course = stubCourse();
-    when(courseStaffRepository.findByEmailAndCourse("existing@example.com", course))
-        .thenReturn(Optional.of(new CourseStaff()));
+    when(courseStaffRepository.existsByCourseAndEmailIgnoreCase(course, "existing@example.com"))
+        .thenReturn(true);
     upload("firstName,lastName,email\nExisting,Staff,existing@example.com\nBad,Email,invalid\n")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.count").value(0))
@@ -481,13 +481,13 @@ public class CourseStaffCSVControllerTests extends ControllerTestCase {
 
   @Test
   @WithInstructorCoursePermissions
-  void utf8_quoted_fields_extra_columns_and_case_distinct_emails_still_work() throws Exception {
+  void utf8_quoted_fields_and_extra_columns_still_work_and_email_case_is_kept() throws Exception {
     stubCourse();
     upload(
             """
          FIRSTNAME , lastName , EMAIL ,ignored
         " Zoë, Jr. ", García , Case@example.com ,extra
-        Other,Staff,case@example.com
+        Other,Staff,other@example.com
         """)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.count").value(2))
@@ -497,6 +497,40 @@ public class CourseStaffCSVControllerTests extends ControllerTestCase {
     assertEquals("Zoë, Jr.", saved.getAllValues().get(0).getFirstName());
     assertEquals("García", saved.getAllValues().get(0).getLastName());
     assertEquals("Case@example.com", saved.getAllValues().get(0).getEmail());
+  }
+
+  @Test
+  @WithInstructorCoursePermissions
+  public void upload_adds_valid_rows_and_rejects_duplicates_in_any_letter_case() throws Exception {
+    Course course = stubCourse();
+    when(courseStaffRepository.existsByCourseAndEmailIgnoreCase(course, "CGaucho@Example.org"))
+        .thenReturn(true);
+
+    upload(
+            """
+        firstName,lastName,email
+        Chris,Gaucho,CGaucho@Example.org
+        Lauren,Del Playa,ldelplaya@ucsb.edu
+        Lauren,Again, LDelPlaya@UCSB.edu
+        Sam,Storke,sstorke@ucsb.edu
+        """)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.count").value(2))
+        .andExpect(jsonPath("$.errors.length()").value(2))
+        .andExpect(jsonPath("$.errors[0].row").value(2))
+        .andExpect(jsonPath("$.errors[0].email").value("CGaucho@Example.org"))
+        .andExpect(
+            jsonPath("$.errors[0].message").value("Email is already on this course's staff."))
+        .andExpect(jsonPath("$.errors[1].row").value(4))
+        .andExpect(jsonPath("$.errors[1].email").value("LDelPlaya@UCSB.edu"))
+        .andExpect(jsonPath("$.errors[1].message").value("Email is repeated in this CSV file."));
+
+    ArgumentCaptor<CourseStaff> captor = ArgumentCaptor.forClass(CourseStaff.class);
+    verify(courseStaffRepository, times(2)).saveAndFlush(captor.capture());
+    assertEquals("ldelplaya@ucsb.edu", captor.getAllValues().get(0).getEmail());
+    assertEquals("Del Playa", captor.getAllValues().get(0).getLastName());
+    assertEquals("sstorke@ucsb.edu", captor.getAllValues().get(1).getEmail());
+    verify(updateUserService, times(2)).attachUserToCourseStaff(any(CourseStaff.class));
   }
 
   @Test
@@ -521,7 +555,7 @@ public class CourseStaffCSVControllerTests extends ControllerTestCase {
   void a_concurrent_duplicate_is_reported_and_later_rows_are_imported() throws Exception {
     Course course = stubCourse();
     when(courseStaffRepository.findByEmailAndCourse("race@example.com", course))
-        .thenReturn(Optional.empty(), Optional.of(new CourseStaff()));
+        .thenReturn(Optional.of(new CourseStaff()));
     when(courseStaffRepository.saveAndFlush(any(CourseStaff.class)))
         .thenThrow(new DataIntegrityViolationException("duplicate"))
         .thenAnswer(invocation -> invocation.getArgument(0));

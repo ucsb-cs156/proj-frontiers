@@ -53,7 +53,7 @@ public class CourseStaffController extends ApiController {
       content = @Content(schema = @Schema(implementation = CourseStaff.class)))
   @ApiResponse(
       responseCode = "409",
-      description = "The email is already on this course's staff",
+      description = "The email is already on this course's staff, in any letter case",
       content =
           @Content(
               mediaType = "application/json",
@@ -77,11 +77,16 @@ public class CourseStaffController extends ApiController {
             .findById(courseId)
             .orElseThrow(() -> new EntityNotFoundException(Course.class, courseId));
 
+    String strippedEmail = email.strip();
+    if (courseStaffRepository.existsByCourseAndEmailIgnoreCase(course, strippedEmail)) {
+      return duplicateStaffResponse(strippedEmail);
+    }
+
     CourseStaff courseStaff =
         CourseStaff.builder()
             .firstName(firstName)
             .lastName(lastName)
-            .email(email.strip())
+            .email(strippedEmail)
             .course(course)
             .build();
 
@@ -95,14 +100,10 @@ public class CourseStaffController extends ApiController {
     try {
       savedCourseStaff = courseStaffRepository.save(courseStaff);
     } catch (DataIntegrityViolationException e) {
-      // The repository transaction has rolled back before this lookup. Let the database enforce
-      // uniqueness, including concurrent submissions, and only translate a confirmed duplicate.
-      if (courseStaffRepository.findByEmailAndCourse(courseStaff.getEmail(), course).isPresent()) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-            .body(
-                genericMessage(
-                    courseStaff.getEmail()
-                        + " is already on this course's staff. Enter a different email address to add another staff member."));
+      // A concurrent submission can add the same email after the check above. The repository
+      // transaction has rolled back before this lookup; only translate a confirmed duplicate.
+      if (courseStaffRepository.findByEmailAndCourse(strippedEmail, course).isPresent()) {
+        return duplicateStaffResponse(strippedEmail);
       }
       throw e;
     }
@@ -110,6 +111,14 @@ public class CourseStaffController extends ApiController {
     updateUserService.attachUserToCourseStaff(savedCourseStaff);
 
     return ResponseEntity.ok(savedCourseStaff);
+  }
+
+  private ResponseEntity<Object> duplicateStaffResponse(String email) {
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .body(
+            genericMessage(
+                email
+                    + " is already on this course's staff. Enter a different email address to add another staff member."));
   }
 
   /**
