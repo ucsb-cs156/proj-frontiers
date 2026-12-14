@@ -1,6 +1,0 @@
-import{n as e}from"./rolldown-runtime-DkW27tQK.js";import{t}from"./react-Q1GcV6wX.js";import{c as n,s as r}from"./cookieStore-DbJA6w0O.js";import{n as i,t as a}from"./http-Zwpwawt5.js";import{t as o}from"./jsx-runtime-DeHZSEgm.js";import{n as s,t as c}from"./CourseEmailsCard-DbgObNHk.js";var l,u,d,f,p,m,h,g;function _(){return(_=e((()=>{t(),s(),i(),n(),l=o(),u={title:`components/Emails/CourseEmailsCard`,component:c},d=e=>(0,l.jsx)(c,{...e}),f=[`cgaucho@ucsb.edu`,`ldelplaya@ucsb.edu`,`phtcon@ucsb.edu`],p=a.get(`/api/courses/emails`,({request:e})=>{let t=new URL(e.url).searchParams.get(`format`);return r.text(t===`COMMA_SEPARATED`?f.join(`,`):f.join(`\r
-`),{status:200})}),m=d.bind({}),m.args={courseId:7,type:`STAFF`},m.parameters={msw:[p]},h=d.bind({}),h.args={courseId:7,type:`STAFF`},h.parameters={msw:[a.get(`/api/courses/emails`,()=>r.text(``,{status:200}))]},g=[`Staff`,`Empty`],m.parameters={...m.parameters,docs:{...m.parameters?.docs,source:{originalSource:`args => {
-  return <CourseEmailsCard {...args} />;
-}`,...m.parameters?.docs?.source}}},h.parameters={...h.parameters,docs:{...h.parameters?.docs,source:{originalSource:`args => {
-  return <CourseEmailsCard {...args} />;
-}`,...h.parameters?.docs?.source}}}})))()}_();export{h as Empty,m as Staff,g as __namedExportsOrder,u as default};
