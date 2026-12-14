@@ -1,6 +1,6 @@
 {
-  "total": 246,
-  "passes": 165,
+  "total": 358,
+  "passes": 254,
   "notChecked": 0,
   "rules": [
     {
@@ -10,18 +10,8 @@
       "criteria": [
         "1.4.3"
       ],
-      "elements": 85,
-      "stories": 63
-    },
-    {
-      "code": "select-name",
-      "help": "Select element must have an accessible name",
-      "helpUrl": "https://dequeuniversity.com/rules/axe/4.13/select-name?application=axeAPI",
-      "criteria": [
-        "4.1.2"
-      ],
-      "elements": 26,
-      "stories": 14
+      "elements": 108,
+      "stories": 84
     },
     {
       "code": "svg-img-alt",
@@ -30,8 +20,18 @@
       "criteria": [
         "1.1.1"
       ],
-      "elements": 17,
-      "stories": 14
+      "elements": 19,
+      "stories": 16
+    },
+    {
+      "code": "select-name",
+      "help": "Select element must have an accessible name",
+      "helpUrl": "https://dequeuniversity.com/rules/axe/4.13/select-name?application=axeAPI",
+      "criteria": [
+        "4.1.2"
+      ],
+      "elements": 28,
+      "stories": 15
     },
     {
       "code": "link-name",
@@ -51,8 +51,8 @@
       "criteria": [
         "1.1.1"
       ],
-      "elements": 4,
-      "stories": 4
+      "elements": 5,
+      "stories": 5
     },
     {
       "code": "nested-interactive",
@@ -61,8 +61,8 @@
       "criteria": [
         "4.1.2"
       ],
-      "elements": 7,
-      "stories": 3
+      "elements": 10,
+      "stories": 4
     },
     {
       "code": "scrollable-region-focusable",

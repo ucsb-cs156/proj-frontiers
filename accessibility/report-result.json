@@ -1,6 +1,6 @@
 ---
 report_result: passed
 report_written: true
-report_score: 67
+report_score: 71
 ---
-{"result": "passed", "report_written": true, "score": 67, "commit": "848605d097178a4c1eed96b1729a5879d4b547a9", "run": "https://github.com/ucsb-cs156/proj-frontiers/actions/runs/48916714257"}
+{"result": "passed", "report_written": true, "score": 71, "commit": "cba0af8380530419a46612eac90421459e1c8050", "run": "https://github.com/ucsb-cs156/proj-frontiers/actions/runs/49181903862"}
