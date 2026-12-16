@@ -1,0 +1,6 @@
+---
+report_result: passed
+report_written: true
+report_score: 100
+---
+{"result": "passed", "report_written": true, "score": 100, "commit": "f981adf68a55dd04fe77fa755cc8cff0beb7e29e", "run": "https://github.com/ucsb-cs156/proj-frontiers/actions/runs/49414346881"}
