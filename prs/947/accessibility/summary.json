@@ -14,6 +14,16 @@
       "stories": 84
     },
     {
+      "code": "select-name",
+      "help": "Select element must have an accessible name",
+      "helpUrl": "https://dequeuniversity.com/rules/axe/4.13/select-name?application=axeAPI",
+      "criteria": [
+        "4.1.2"
+      ],
+      "elements": 30,
+      "stories": 16
+    },
+    {
       "code": "svg-img-alt",
       "help": "<svg> elements with an img or image role must have alternative text",
       "helpUrl": "https://dequeuniversity.com/rules/axe/4.13/svg-img-alt?application=axeAPI",
@@ -22,16 +32,6 @@
       ],
       "elements": 19,
       "stories": 16
-    },
-    {
-      "code": "select-name",
-      "help": "Select element must have an accessible name",
-      "helpUrl": "https://dequeuniversity.com/rules/axe/4.13/select-name?application=axeAPI",
-      "criteria": [
-        "4.1.2"
-      ],
-      "elements": 28,
-      "stories": 15
     },
     {
       "code": "link-name",
