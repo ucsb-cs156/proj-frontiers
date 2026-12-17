@@ -398,6 +398,7 @@ describe("NewAssignmentsTable tests", () => {
       visibility: "PRIVATE",
       permission: "WRITE",
       requireSignedCommit: true,
+      exemptAdminsFromSignedCommits: false,
       restrictPrsToContributors: false,
       teamRegex: "s26-0[1-3]",
     });
@@ -436,6 +437,34 @@ describe("NewAssignmentsTable tests", () => {
     fireEvent.click(screen.getByTestId(`${teamForm}-submit`));
     await waitFor(() => expect(axiosMock.history.put.length).toBe(2));
     expect(axiosMock.history.put[1].params.requireSignedCommit).toBe(false);
+  });
+
+  test("the edit modal for a team assignment can exempt admins from signed commits, and shows when they are", async () => {
+    axiosMock
+      .onPut("/api/assignments/put")
+      .reply(200, newAssignmentsFixtures.savedWithJob);
+    const exempt = `${teamForm}-exemptAdminsFromSignedCommits`;
+    const team = newAssignmentsFixtures.threeAssignments[2];
+
+    const { unmount } = renderTable();
+    fireEvent.click(screen.getByTestId(`${testId}-cell-row-2-col-Edit-button`));
+    await screen.findByTestId(`${testId}-edit-modal-body`);
+    expect(screen.getByTestId(exempt)).not.toBeChecked();
+    fireEvent.click(screen.getByTestId(exempt));
+    fireEvent.click(screen.getByTestId(`${teamForm}-submit`));
+    await waitFor(() => expect(axiosMock.history.put.length).toBe(1));
+    expect(axiosMock.history.put[0].params).toMatchObject({
+      requireSignedCommit: true,
+      exemptAdminsFromSignedCommits: true,
+    });
+    unmount();
+
+    renderTable({
+      assignments: [{ ...team, exemptAdminsFromSignedCommits: true }],
+    });
+    fireEvent.click(screen.getByTestId(`${testId}-cell-row-0-col-Edit-button`));
+    await screen.findByTestId(`${testId}-edit-modal-body`);
+    expect(screen.getByTestId(exempt)).toBeChecked();
   });
 
   test("the edit modal can be closed without submitting", async () => {

@@ -192,6 +192,7 @@ describe("NewAssignmentsTabComponent tests", () => {
       permission: "MAINTAIN",
       requireSignedCommit: false,
       teamRegex: ".*",
+      exemptAdminsFromSignedCommits: false,
       restrictPrsToContributors: false,
     });
     await waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
@@ -217,6 +218,33 @@ describe("NewAssignmentsTabComponent tests", () => {
     await waitFor(() => expect(axiosMock.history.post.length).toBe(1));
     expect(axiosMock.history.post[0].params.requireSignedCommit).toBe(true);
     expect(axiosMock.history.post[0].params.teamRegex).toBe(".*");
+  });
+
+  test("a team assignment can be created exempting admins from signed commits", async () => {
+    axiosMock
+      .onPost("/api/assignments/post")
+      .reply(200, newAssignmentsFixtures.savedWithJob);
+
+    renderTab();
+
+    fireEvent.click(
+      screen.getByTestId(`${testId}-create-team-assignment-button`),
+    );
+    await createModalTitle("Create Team Assignment");
+    fireEvent.change(screen.getByTestId(`${teamForm}-repoPrefix`), {
+      target: { value: "proj" },
+    });
+    fireEvent.click(screen.getByTestId(`${teamForm}-requireSignedCommit`));
+    fireEvent.click(
+      screen.getByTestId(`${teamForm}-exemptAdminsFromSignedCommits`),
+    );
+    fireEvent.click(screen.getByTestId(`${teamForm}-submit`));
+
+    await waitFor(() => expect(axiosMock.history.post.length).toBe(1));
+    expect(axiosMock.history.post[0].params).toMatchObject({
+      requireSignedCommit: true,
+      exemptAdminsFromSignedCommits: true,
+    });
   });
 
   test("a team assignment can be created restricting PRs to contributors", async () => {

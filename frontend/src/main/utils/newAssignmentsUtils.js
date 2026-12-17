@@ -43,6 +43,7 @@ export const DEFAULT_TEAM_REGEX = ".*";
  * Converts what the create/edit forms hold into the parameters that the
  * assignments endpoints take. Only the fields that apply to the type of the
  * assignment are sent: createReposFor for INDIVIDUAL, teamRegex for TEAM.
+ * Admins are only exempt from signed commits if signed commits are required.
  *
  * @param {"INDIVIDUAL"|"TEAM"} asnType the type of the assignment
  * @param {object} formData what the form holds
@@ -56,6 +57,9 @@ export function formDataToParams(asnType, formData) {
   };
   if (asnType === "TEAM") {
     params.teamRegex = formData.teamRegex;
+    params.exemptAdminsFromSignedCommits = Boolean(
+      formData.requireSignedCommit && formData.exemptAdminsFromSignedCommits,
+    );
     params.restrictPrsToContributors = Boolean(
       formData.restrictPrsToContributors,
     );
@@ -72,6 +76,7 @@ export function assignmentToFormData(assignment) {
     isPrivate: assignment.visibility === "PRIVATE",
     permission: assignment.permission,
     requireSignedCommit: assignment.requireSignedCommit,
+    exemptAdminsFromSignedCommits: assignment.exemptAdminsFromSignedCommits,
     restrictPrsToContributors: assignment.restrictPrsToContributors,
     createReposFor: assignment.createReposFor,
     teamRegex: assignment.teamRegex,

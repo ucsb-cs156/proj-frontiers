@@ -93,6 +93,7 @@ describe("newAssignmentsUtils tests", () => {
       permission: "ADMIN",
       requireSignedCommit: false,
       teamRegex: "s26-.*",
+      exemptAdminsFromSignedCommits: false,
       restrictPrsToContributors: true,
     });
   });
@@ -109,6 +110,43 @@ describe("newAssignmentsUtils tests", () => {
         restrictPrsToContributors: true,
       }),
     ).not.toHaveProperty("restrictPrsToContributors");
+  });
+
+  test("formDataToParams exempts admins from signed commits only for a team, and only if signed commits are required", () => {
+    const exempt = (asnType, formData) =>
+      formDataToParams(asnType, {
+        repoPrefix: "x",
+        permission: "READ",
+        ...formData,
+      });
+
+    expect(
+      exempt("TEAM", {
+        requireSignedCommit: true,
+        exemptAdminsFromSignedCommits: true,
+      }).exemptAdminsFromSignedCommits,
+    ).toBe(true);
+    expect(
+      exempt("TEAM", {
+        requireSignedCommit: false,
+        exemptAdminsFromSignedCommits: true,
+      }).exemptAdminsFromSignedCommits,
+    ).toBe(false);
+    // the form has no value for one of them
+    expect(
+      exempt("TEAM", { requireSignedCommit: true })
+        .exemptAdminsFromSignedCommits,
+    ).toBe(false);
+    expect(
+      exempt("TEAM", { exemptAdminsFromSignedCommits: true })
+        .exemptAdminsFromSignedCommits,
+    ).toBe(false);
+    expect(
+      exempt("INDIVIDUAL", {
+        requireSignedCommit: true,
+        exemptAdminsFromSignedCommits: true,
+      }),
+    ).not.toHaveProperty("exemptAdminsFromSignedCommits");
   });
 
   test("formDataToParams sends requireSignedCommit as false when the form has no value for it", () => {
@@ -134,6 +172,7 @@ describe("newAssignmentsUtils tests", () => {
         visibility: "PRIVATE",
         permission: "WRITE",
         requireSignedCommit: true,
+        exemptAdminsFromSignedCommits: true,
         restrictPrsToContributors: true,
         createReposFor: null,
         teamRegex: "s26-.*",
@@ -143,6 +182,7 @@ describe("newAssignmentsUtils tests", () => {
       isPrivate: true,
       permission: "WRITE",
       requireSignedCommit: true,
+      exemptAdminsFromSignedCommits: true,
       restrictPrsToContributors: true,
       createReposFor: null,
       teamRegex: "s26-.*",

@@ -1249,6 +1249,78 @@ public class RepositoryServiceTests {
     mockRestServiceServer.verify();
   }
 
+  /** The ruleset, with the given bypass list. */
+  private static String signedCommitsRulesetJson(String bypassActorsJson) {
+    return SIGNED_COMMITS_RULESET_JSON.replace(
+        "\"enforcement\": \"active\",",
+        "\"enforcement\": \"active\", \"bypass_actors\": " + bypassActorsJson + ",");
+  }
+
+  private static final String ADMINS_BYPASS_JSON =
+      """
+      [ { "actor_id": 1, "actor_type": "OrganizationAdmin", "bypass_mode": "always" } ]
+      """;
+
+  @Test
+  public void setSignedCommitsRequired_can_exempt_admins_when_it_creates_the_ruleset()
+      throws Exception {
+    expectListRulesets("[]");
+    mockRestServiceServer
+        .expect(requestTo(RULESETS_URL))
+        .andExpect(method(HttpMethod.POST))
+        .andExpect(content().json(signedCommitsRulesetJson(ADMINS_BYPASS_JSON), true))
+        .andRespond(withStatus(HttpStatus.CREATED));
+
+    repositoryService.setSignedCommitsRequired(course, "lab01-student1", true, true);
+
+    mockRestServiceServer.verify();
+  }
+
+  @Test
+  public void setSignedCommitsRequired_can_exempt_admins_when_it_updates_the_ruleset()
+      throws Exception {
+    expectListRulesets("[ { \"id\": 42, \"name\": \"Require Signed Commits\" } ]");
+    mockRestServiceServer
+        .expect(requestTo(RULESETS_URL + "/42"))
+        .andExpect(method(HttpMethod.PUT))
+        .andExpect(content().json(signedCommitsRulesetJson(ADMINS_BYPASS_JSON), true))
+        .andRespond(withSuccess());
+
+    repositoryService.setSignedCommitsRequired(course, "lab01-student1", true, true);
+
+    mockRestServiceServer.verify();
+  }
+
+  @Test
+  public void setSignedCommitsRequired_not_exempting_admins_sends_an_empty_bypass_list()
+      throws Exception {
+    expectListRulesets("[ { \"id\": 42, \"name\": \"Require Signed Commits\" } ]");
+    mockRestServiceServer
+        .expect(requestTo(RULESETS_URL + "/42"))
+        .andExpect(method(HttpMethod.PUT))
+        // empty, not left out: an exemption that was given before is taken away
+        .andExpect(content().json(signedCommitsRulesetJson("[]"), true))
+        .andRespond(withSuccess());
+
+    repositoryService.setSignedCommitsRequired(course, "lab01-student1", true, false);
+
+    mockRestServiceServer.verify();
+  }
+
+  @Test
+  public void setSignedCommitsRequired_false_deletes_the_ruleset_even_if_admins_are_exempt()
+      throws Exception {
+    expectListRulesets("[ { \"id\": 42, \"name\": \"Require Signed Commits\" } ]");
+    mockRestServiceServer
+        .expect(requestTo(RULESETS_URL + "/42"))
+        .andExpect(method(HttpMethod.DELETE))
+        .andRespond(withStatus(HttpStatus.NO_CONTENT));
+
+    repositoryService.setSignedCommitsRequired(course, "lab01-student1", false, true);
+
+    mockRestServiceServer.verify();
+  }
+
   @Test
   public void setSignedCommitsRequired_true_ignores_rulesets_with_other_names() throws Exception {
     expectListRulesets("[ { \"id\": 7, \"name\": \"Require Signed Commits 2\" } ]");
