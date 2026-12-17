@@ -242,6 +242,24 @@ public class RepositoryService {
   public static final String SIGNED_COMMITS_RULESET_NAME = &quot;Require Signed Commits&quot;;
 
   /**
+   * The entry of a ruleset's bypass list that lets every owner of the organization bypass the
+   * ruleset. GitHub ignores the actor_id for this type of actor; 1 is the conventional value.
+   */
+<span class="fc" id="L248">  private static final Map&lt;String, Object&gt; ORGANIZATION_ADMINS_BYPASS =</span>
+<span class="fc" id="L249">      Map.of(&quot;actor_id&quot;, 1, &quot;actor_type&quot;, &quot;OrganizationAdmin&quot;, &quot;bypass_mode&quot;, &quot;always&quot;);</span>
+
+  /**
+   * Makes a repository require signed commits, or not, without telling GitHub who can bypass the
+   * requirement.
+   *
+   * @see #setSignedCommitsRequired(Course, String, boolean, Boolean)
+   */
+  public void setSignedCommitsRequired(Course course, String repositoryName, boolean required)
+      throws NoSuchAlgorithmException, InvalidKeySpecException, JsonProcessingException {
+<span class="fc" id="L259">    setSignedCommitsRequired(course, repositoryName, required, null);</span>
+<span class="fc" id="L260">  }</span>
+
+  /**
    * Makes a repository require signed commits, or not, by giving it a ruleset named {@value
    * #SIGNED_COMMITS_RULESET_NAME}, or removing that ruleset. The ruleset requires signatures on
    * every branch except gh-pages, and is active.
@@ -260,59 +278,67 @@ public class RepositoryService {
    * @param course the course whose organization the repository belongs to
    * @param repositoryName the name of the repository
    * @param required whether commits must be signed
+   * @param exemptAdmins whether admins (owners) of the organization are exempt, so that they can
+   *     push unsigned commits: true puts them, and nobody else, on the ruleset's bypass list; false
+   *     empties that list; null leaves it out of the request. It has no effect if commits need not
+   *     be signed.
    * @throws HttpStatusCodeException if GitHub refuses a request, for example because the GitHub App
    *     is not allowed to administer repositories
    */
-  public void setSignedCommitsRequired(Course course, String repositoryName, boolean required)
+  public void setSignedCommitsRequired(
+      Course course, String repositoryName, boolean required, Boolean exemptAdmins)
       throws NoSuchAlgorithmException, InvalidKeySpecException, JsonProcessingException {
-<span class="fc" id="L268">    String token = jwtService.getInstallationToken(course);</span>
-<span class="fc" id="L269">    String rulesetsEndpoint =</span>
-<span class="fc" id="L270">        &quot;https://api.github.com/repos/&quot; + course.getOrgName() + &quot;/&quot; + repositoryName + &quot;/rulesets&quot;;</span>
+<span class="fc" id="L291">    String token = jwtService.getInstallationToken(course);</span>
+<span class="fc" id="L292">    String rulesetsEndpoint =</span>
+<span class="fc" id="L293">        &quot;https://api.github.com/repos/&quot; + course.getOrgName() + &quot;/&quot; + repositoryName + &quot;/rulesets&quot;;</span>
 
-<span class="fc" id="L272">    ResponseEntity&lt;String&gt; listResponse =</span>
-<span class="fc" id="L273">        restTemplate.exchange(</span>
+<span class="fc" id="L295">    ResponseEntity&lt;String&gt; listResponse =</span>
+<span class="fc" id="L296">        restTemplate.exchange(</span>
             rulesetsEndpoint + &quot;?includes_parents=false&amp;per_page=100&quot;,
             HttpMethod.GET,
-<span class="fc" id="L276">            new HttpEntity&lt;&gt;(githubHeaders(token)),</span>
+<span class="fc" id="L299">            new HttpEntity&lt;&gt;(githubHeaders(token)),</span>
             String.class);
-<span class="fc" id="L278">    Long existingId = null;</span>
-<span class="fc bfc" id="L279" title="All 2 branches covered.">    for (JsonNode ruleset : mapper.readTree(listResponse.getBody())) {</span>
-<span class="fc bfc" id="L280" title="All 2 branches covered.">      if (SIGNED_COMMITS_RULESET_NAME.equals(ruleset.path(&quot;name&quot;).asText())) {</span>
-<span class="fc" id="L281">        existingId = ruleset.path(&quot;id&quot;).asLong();</span>
-<span class="fc" id="L282">        break;</span>
+<span class="fc" id="L301">    Long existingId = null;</span>
+<span class="fc bfc" id="L302" title="All 2 branches covered.">    for (JsonNode ruleset : mapper.readTree(listResponse.getBody())) {</span>
+<span class="fc bfc" id="L303" title="All 2 branches covered.">      if (SIGNED_COMMITS_RULESET_NAME.equals(ruleset.path(&quot;name&quot;).asText())) {</span>
+<span class="fc" id="L304">        existingId = ruleset.path(&quot;id&quot;).asLong();</span>
+<span class="fc" id="L305">        break;</span>
       }
-<span class="fc" id="L284">    }</span>
+<span class="fc" id="L307">    }</span>
 
-<span class="fc bfc" id="L286" title="All 2 branches covered.">    if (!required) {</span>
-<span class="fc bfc" id="L287" title="All 2 branches covered.">      if (existingId != null) {</span>
-<span class="fc" id="L288">        restTemplate.exchange(</span>
+<span class="fc bfc" id="L309" title="All 2 branches covered.">    if (!required) {</span>
+<span class="fc bfc" id="L310" title="All 2 branches covered.">      if (existingId != null) {</span>
+<span class="fc" id="L311">        restTemplate.exchange(</span>
             rulesetsEndpoint + &quot;/&quot; + existingId,
             HttpMethod.DELETE,
-<span class="fc" id="L291">            new HttpEntity&lt;&gt;(githubHeaders(token)),</span>
+<span class="fc" id="L314">            new HttpEntity&lt;&gt;(githubHeaders(token)),</span>
             String.class);
       }
-<span class="fc" id="L294">      return;</span>
+<span class="fc" id="L317">      return;</span>
     }
 
-<span class="fc" id="L297">    Map&lt;String, Object&gt; body = new HashMap&lt;&gt;();</span>
-<span class="fc" id="L298">    body.put(&quot;name&quot;, SIGNED_COMMITS_RULESET_NAME);</span>
-<span class="fc" id="L299">    body.put(&quot;target&quot;, &quot;branch&quot;);</span>
-<span class="fc" id="L300">    body.put(&quot;enforcement&quot;, &quot;active&quot;);</span>
-<span class="fc" id="L301">    body.put(</span>
+<span class="fc" id="L320">    Map&lt;String, Object&gt; body = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L321">    body.put(&quot;name&quot;, SIGNED_COMMITS_RULESET_NAME);</span>
+<span class="fc" id="L322">    body.put(&quot;target&quot;, &quot;branch&quot;);</span>
+<span class="fc" id="L323">    body.put(&quot;enforcement&quot;, &quot;active&quot;);</span>
+<span class="fc" id="L324">    body.put(</span>
         &quot;conditions&quot;,
-<span class="fc" id="L303">        Map.of(</span>
+<span class="fc" id="L326">        Map.of(</span>
             &quot;ref_name&quot;,
-<span class="fc" id="L305">            Map.of(&quot;include&quot;, List.of(&quot;~ALL&quot;), &quot;exclude&quot;, List.of(&quot;refs/heads/gh-pages&quot;))));</span>
-<span class="fc" id="L306">    body.put(&quot;rules&quot;, List.of(Map.of(&quot;type&quot;, &quot;required_signatures&quot;)));</span>
-<span class="fc" id="L307">    HttpEntity&lt;String&gt; entity =</span>
-<span class="fc" id="L308">        new HttpEntity&lt;&gt;(mapper.writeValueAsString(body), githubHeaders(token));</span>
-<span class="fc bfc" id="L309" title="All 2 branches covered.">    if (existingId == null) {</span>
-<span class="fc" id="L310">      restTemplate.exchange(rulesetsEndpoint, HttpMethod.POST, entity, String.class);</span>
+<span class="fc" id="L328">            Map.of(&quot;include&quot;, List.of(&quot;~ALL&quot;), &quot;exclude&quot;, List.of(&quot;refs/heads/gh-pages&quot;))));</span>
+<span class="fc" id="L329">    body.put(&quot;rules&quot;, List.of(Map.of(&quot;type&quot;, &quot;required_signatures&quot;)));</span>
+<span class="fc bfc" id="L330" title="All 2 branches covered.">    if (exemptAdmins != null) {</span>
+<span class="fc bfc" id="L331" title="All 2 branches covered.">      body.put(&quot;bypass_actors&quot;, exemptAdmins ? List.of(ORGANIZATION_ADMINS_BYPASS) : List.of());</span>
+    }
+<span class="fc" id="L333">    HttpEntity&lt;String&gt; entity =</span>
+<span class="fc" id="L334">        new HttpEntity&lt;&gt;(mapper.writeValueAsString(body), githubHeaders(token));</span>
+<span class="fc bfc" id="L335" title="All 2 branches covered.">    if (existingId == null) {</span>
+<span class="fc" id="L336">      restTemplate.exchange(rulesetsEndpoint, HttpMethod.POST, entity, String.class);</span>
     } else {
-<span class="fc" id="L312">      restTemplate.exchange(</span>
+<span class="fc" id="L338">      restTemplate.exchange(</span>
           rulesetsEndpoint + &quot;/&quot; + existingId, HttpMethod.PUT, entity, String.class);
     }
-<span class="fc" id="L315">  }</span>
+<span class="fc" id="L341">  }</span>
 
   /**
    * Sets who may open pull requests against a repository, using the repository setting {@code
@@ -328,13 +354,13 @@ public class RepositoryService {
   public void setPullRequestCreationPolicy(
       Course course, String repositoryName, PullRequestCreationPolicy policy)
       throws NoSuchAlgorithmException, InvalidKeySpecException, JsonProcessingException {
-<span class="fc" id="L331">    String token = jwtService.getInstallationToken(course);</span>
-<span class="fc" id="L332">    String endpoint = &quot;https://api.github.com/repos/&quot; + course.getOrgName() + &quot;/&quot; + repositoryName;</span>
-<span class="fc" id="L333">    Map&lt;String, Object&gt; body = Map.of(&quot;pull_request_creation_policy&quot;, policy.getGithubValue());</span>
-<span class="fc" id="L334">    HttpEntity&lt;String&gt; entity =</span>
-<span class="fc" id="L335">        new HttpEntity&lt;&gt;(mapper.writeValueAsString(body), githubHeaders(token));</span>
-<span class="fc" id="L336">    restTemplate.exchange(endpoint, HttpMethod.PATCH, entity, String.class);</span>
-<span class="fc" id="L337">  }</span>
+<span class="fc" id="L357">    String token = jwtService.getInstallationToken(course);</span>
+<span class="fc" id="L358">    String endpoint = &quot;https://api.github.com/repos/&quot; + course.getOrgName() + &quot;/&quot; + repositoryName;</span>
+<span class="fc" id="L359">    Map&lt;String, Object&gt; body = Map.of(&quot;pull_request_creation_policy&quot;, policy.getGithubValue());</span>
+<span class="fc" id="L360">    HttpEntity&lt;String&gt; entity =</span>
+<span class="fc" id="L361">        new HttpEntity&lt;&gt;(mapper.writeValueAsString(body), githubHeaders(token));</span>
+<span class="fc" id="L362">    restTemplate.exchange(endpoint, HttpMethod.PATCH, entity, String.class);</span>
+<span class="fc" id="L363">  }</span>
 
   /**
    * Lists repositories in the course GitHub organization whose names start with the provided
@@ -342,78 +368,78 @@ public class RepositoryService {
    */
   public List&lt;GithubRepository&gt; getRepositoriesMatchingPrefix(Course course, String prefix)
       throws NoSuchAlgorithmException, InvalidKeySpecException, JsonProcessingException {
-<span class="fc" id="L345">    String token = jwtService.getInstallationToken(course);</span>
+<span class="fc" id="L371">    String token = jwtService.getInstallationToken(course);</span>
 
-<span class="fc" id="L347">    HttpEntity&lt;String&gt; entity = new HttpEntity&lt;&gt;(githubHeaders(token));</span>
+<span class="fc" id="L373">    HttpEntity&lt;String&gt; entity = new HttpEntity&lt;&gt;(githubHeaders(token));</span>
 
-<span class="fc" id="L349">    List&lt;GithubRepository&gt; matchingRepos = new ArrayList&lt;&gt;();</span>
-<span class="fc" id="L350">    int page = 1;</span>
+<span class="fc" id="L375">    List&lt;GithubRepository&gt; matchingRepos = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L376">    int page = 1;</span>
     while (true) {
-<span class="fc" id="L352">      String endpoint =</span>
+<span class="fc" id="L378">      String endpoint =</span>
           &quot;https://api.github.com/orgs/&quot;
-<span class="fc" id="L354">              + course.getOrgName()</span>
+<span class="fc" id="L380">              + course.getOrgName()</span>
               + &quot;/repos?per_page=&quot;
               + 100
               + &quot;&amp;page=&quot;
               + page;
 
-<span class="fc" id="L360">      ResponseEntity&lt;String&gt; response =</span>
-<span class="fc" id="L361">          restTemplate.exchange(endpoint, HttpMethod.GET, entity, String.class);</span>
+<span class="fc" id="L386">      ResponseEntity&lt;String&gt; response =</span>
+<span class="fc" id="L387">          restTemplate.exchange(endpoint, HttpMethod.GET, entity, String.class);</span>
 
-<span class="fc" id="L363">      JsonNode repos = mapper.readTree(response.getBody());</span>
-<span class="fc bfc" id="L364" title="All 2 branches covered.">      for (JsonNode repo : repos) {</span>
-<span class="fc" id="L365">        String name = repo.path(&quot;name&quot;).asText();</span>
-<span class="fc bfc" id="L366" title="All 2 branches covered.">        if (name.startsWith(prefix)) {</span>
-<span class="fc" id="L367">          matchingRepos.add(new GithubRepository(name, repo.path(&quot;full_name&quot;).asText()));</span>
+<span class="fc" id="L389">      JsonNode repos = mapper.readTree(response.getBody());</span>
+<span class="fc bfc" id="L390" title="All 2 branches covered.">      for (JsonNode repo : repos) {</span>
+<span class="fc" id="L391">        String name = repo.path(&quot;name&quot;).asText();</span>
+<span class="fc bfc" id="L392" title="All 2 branches covered.">        if (name.startsWith(prefix)) {</span>
+<span class="fc" id="L393">          matchingRepos.add(new GithubRepository(name, repo.path(&quot;full_name&quot;).asText()));</span>
         }
-<span class="fc" id="L369">      }</span>
+<span class="fc" id="L395">      }</span>
 
-<span class="fc bfc" id="L371" title="All 2 branches covered.">      if (repos.size() &lt; 100) {</span>
-<span class="fc" id="L372">        break;</span>
+<span class="fc bfc" id="L397" title="All 2 branches covered.">      if (repos.size() &lt; 100) {</span>
+<span class="fc" id="L398">        break;</span>
       }
-<span class="fc" id="L374">      page++;</span>
-<span class="fc" id="L375">    }</span>
-<span class="fc" id="L376">    return matchingRepos;</span>
+<span class="fc" id="L400">      page++;</span>
+<span class="fc" id="L401">    }</span>
+<span class="fc" id="L402">    return matchingRepos;</span>
   }
 
   /** Returns true when the repository has no commits. */
   public boolean isRepositoryEmpty(Course course, String repositoryName)
       throws NoSuchAlgorithmException, InvalidKeySpecException, JsonProcessingException {
-<span class="fc" id="L382">    String token = jwtService.getInstallationToken(course);</span>
-<span class="fc" id="L383">    String endpoint =</span>
+<span class="fc" id="L408">    String token = jwtService.getInstallationToken(course);</span>
+<span class="fc" id="L409">    String endpoint =</span>
         &quot;https://api.github.com/repos/&quot;
-<span class="fc" id="L385">            + course.getOrgName()</span>
+<span class="fc" id="L411">            + course.getOrgName()</span>
             + &quot;/&quot;
             + repositoryName
             + &quot;/commits?per_page=1&quot;;
 
-<span class="fc" id="L390">    HttpEntity&lt;String&gt; entity = new HttpEntity&lt;&gt;(githubHeaders(token));</span>
+<span class="fc" id="L416">    HttpEntity&lt;String&gt; entity = new HttpEntity&lt;&gt;(githubHeaders(token));</span>
     try {
-<span class="fc" id="L392">      ResponseEntity&lt;String&gt; response =</span>
-<span class="fc" id="L393">          restTemplate.exchange(endpoint, HttpMethod.GET, entity, String.class);</span>
-<span class="fc" id="L394">      JsonNode commits = mapper.readTree(response.getBody());</span>
-<span class="fc bfc" id="L395" title="All 4 branches covered.">      return commits.isArray() &amp;&amp; commits.isEmpty();</span>
-<span class="fc" id="L396">    } catch (HttpClientErrorException e) {</span>
-<span class="fc bfc" id="L397" title="All 2 branches covered.">      if (e.getStatusCode().equals(HttpStatus.CONFLICT)) {</span>
-<span class="fc" id="L398">        return true;</span>
+<span class="fc" id="L418">      ResponseEntity&lt;String&gt; response =</span>
+<span class="fc" id="L419">          restTemplate.exchange(endpoint, HttpMethod.GET, entity, String.class);</span>
+<span class="fc" id="L420">      JsonNode commits = mapper.readTree(response.getBody());</span>
+<span class="fc bfc" id="L421" title="All 4 branches covered.">      return commits.isArray() &amp;&amp; commits.isEmpty();</span>
+<span class="fc" id="L422">    } catch (HttpClientErrorException e) {</span>
+<span class="fc bfc" id="L423" title="All 2 branches covered.">      if (e.getStatusCode().equals(HttpStatus.CONFLICT)) {</span>
+<span class="fc" id="L424">        return true;</span>
       }
-<span class="fc" id="L400">      throw e;</span>
+<span class="fc" id="L426">      throw e;</span>
     }
   }
 
   /** Deletes a repository only when it is empty. Returns true when a delete request was sent. */
   public boolean deleteRepositoryIfEmpty(Course course, String repositoryName)
       throws NoSuchAlgorithmException, InvalidKeySpecException, JsonProcessingException {
-<span class="fc bfc" id="L407" title="All 2 branches covered.">    if (!isRepositoryEmpty(course, repositoryName)) {</span>
-<span class="fc" id="L408">      return false;</span>
+<span class="fc bfc" id="L433" title="All 2 branches covered.">    if (!isRepositoryEmpty(course, repositoryName)) {</span>
+<span class="fc" id="L434">      return false;</span>
     }
 
-<span class="fc" id="L411">    String token = jwtService.getInstallationToken(course);</span>
-<span class="fc" id="L412">    String endpoint = &quot;https://api.github.com/repos/&quot; + course.getOrgName() + &quot;/&quot; + repositoryName;</span>
+<span class="fc" id="L437">    String token = jwtService.getInstallationToken(course);</span>
+<span class="fc" id="L438">    String endpoint = &quot;https://api.github.com/repos/&quot; + course.getOrgName() + &quot;/&quot; + repositoryName;</span>
 
-<span class="fc" id="L414">    HttpEntity&lt;String&gt; entity = new HttpEntity&lt;&gt;(githubHeaders(token));</span>
-<span class="fc" id="L415">    restTemplate.exchange(endpoint, HttpMethod.DELETE, entity, String.class);</span>
-<span class="fc" id="L416">    return true;</span>
+<span class="fc" id="L440">    HttpEntity&lt;String&gt; entity = new HttpEntity&lt;&gt;(githubHeaders(token));</span>
+<span class="fc" id="L441">    restTemplate.exchange(endpoint, HttpMethod.DELETE, entity, String.class);</span>
+<span class="fc" id="L442">    return true;</span>
   }
 
   /**
@@ -446,91 +472,91 @@ public class RepositoryService {
       RepositoryPermissions permissions,
       Integer orgId)
       throws NoSuchAlgorithmException, InvalidKeySpecException, JsonProcessingException {
-<span class="fc" id="L449">    String teamSlug = getOrFetchTeamSlug(course, team, orgId);</span>
-<span class="fc" id="L450">    String newRepoName = repoPrefix + &quot;-&quot; + teamSlug;</span>
-<span class="fc" id="L451">    String token = jwtService.getInstallationToken(course);</span>
+<span class="fc" id="L475">    String teamSlug = getOrFetchTeamSlug(course, team, orgId);</span>
+<span class="fc" id="L476">    String newRepoName = repoPrefix + &quot;-&quot; + teamSlug;</span>
+<span class="fc" id="L477">    String token = jwtService.getInstallationToken(course);</span>
 
-<span class="fc" id="L453">    String existenceEndpoint =</span>
-<span class="fc" id="L454">        &quot;https://api.github.com/repos/&quot; + course.getOrgName() + &quot;/&quot; + newRepoName;</span>
-<span class="fc" id="L455">    String createEndpoint = &quot;https://api.github.com/orgs/&quot; + course.getOrgName() + &quot;/repos&quot;;</span>
-<span class="fc" id="L456">    String provisionEndpoint =</span>
+<span class="fc" id="L479">    String existenceEndpoint =</span>
+<span class="fc" id="L480">        &quot;https://api.github.com/repos/&quot; + course.getOrgName() + &quot;/&quot; + newRepoName;</span>
+<span class="fc" id="L481">    String createEndpoint = &quot;https://api.github.com/orgs/&quot; + course.getOrgName() + &quot;/repos&quot;;</span>
+<span class="fc" id="L482">    String provisionEndpoint =</span>
         &quot;https://api.github.com/organizations/&quot;
             + orgId
             + &quot;/team/&quot;
-<span class="fc" id="L460">            + team.getGithubTeamId()</span>
+<span class="fc" id="L486">            + team.getGithubTeamId()</span>
             + &quot;/repos/&quot;
-<span class="fc" id="L462">            + course.getOrgName()</span>
+<span class="fc" id="L488">            + course.getOrgName()</span>
             + &quot;/&quot;
             + newRepoName;
 
-<span class="fc" id="L466">    HttpHeaders existenceHeaders = githubHeaders(token);</span>
+<span class="fc" id="L492">    HttpHeaders existenceHeaders = githubHeaders(token);</span>
 
-<span class="fc" id="L468">    HttpEntity&lt;String&gt; existenceEntity = new HttpEntity&lt;&gt;(existenceHeaders);</span>
+<span class="fc" id="L494">    HttpEntity&lt;String&gt; existenceEntity = new HttpEntity&lt;&gt;(existenceHeaders);</span>
 
-<span class="fc" id="L470">    boolean created = false;</span>
+<span class="fc" id="L496">    boolean created = false;</span>
     try {
-<span class="fc" id="L472">      restTemplate.exchange(existenceEndpoint, HttpMethod.GET, existenceEntity, String.class);</span>
-<span class="fc" id="L473">    } catch (HttpClientErrorException e) {</span>
-<span class="fc bfc" id="L474" title="All 2 branches covered.">      if (e.getStatusCode().equals(HttpStatus.NOT_FOUND)) {</span>
-<span class="fc" id="L475">        HttpHeaders createHeaders = githubHeaders(token);</span>
+<span class="fc" id="L498">      restTemplate.exchange(existenceEndpoint, HttpMethod.GET, existenceEntity, String.class);</span>
+<span class="fc" id="L499">    } catch (HttpClientErrorException e) {</span>
+<span class="fc bfc" id="L500" title="All 2 branches covered.">      if (e.getStatusCode().equals(HttpStatus.NOT_FOUND)) {</span>
+<span class="fc" id="L501">        HttpHeaders createHeaders = githubHeaders(token);</span>
 
-<span class="fc" id="L477">        Map&lt;String, Object&gt; body = new HashMap&lt;&gt;();</span>
-<span class="fc" id="L478">        body.put(&quot;name&quot;, newRepoName);</span>
-<span class="fc" id="L479">        body.put(&quot;private&quot;, isPrivate);</span>
-<span class="fc" id="L480">        String bodyAsJson = mapper.writeValueAsString(body);</span>
+<span class="fc" id="L503">        Map&lt;String, Object&gt; body = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L504">        body.put(&quot;name&quot;, newRepoName);</span>
+<span class="fc" id="L505">        body.put(&quot;private&quot;, isPrivate);</span>
+<span class="fc" id="L506">        String bodyAsJson = mapper.writeValueAsString(body);</span>
 
-<span class="fc" id="L482">        HttpEntity&lt;String&gt; createEntity = new HttpEntity&lt;&gt;(bodyAsJson, createHeaders);</span>
+<span class="fc" id="L508">        HttpEntity&lt;String&gt; createEntity = new HttpEntity&lt;&gt;(bodyAsJson, createHeaders);</span>
 
-<span class="fc" id="L484">        restTemplate.exchange(createEndpoint, HttpMethod.POST, createEntity, String.class);</span>
-<span class="fc" id="L485">        created = true;</span>
-<span class="fc" id="L486">      } else {</span>
-<span class="fc" id="L487">        log.warn(</span>
+<span class="fc" id="L510">        restTemplate.exchange(createEndpoint, HttpMethod.POST, createEntity, String.class);</span>
+<span class="fc" id="L511">        created = true;</span>
+<span class="fc" id="L512">      } else {</span>
+<span class="fc" id="L513">        log.warn(</span>
             &quot;Unexpected response code {} when checking for existence of repository {}&quot;,
-<span class="fc" id="L489">            e.getStatusCode(),</span>
+<span class="fc" id="L515">            e.getStatusCode(),</span>
             newRepoName);
-<span class="fc" id="L491">        return Optional.empty();</span>
+<span class="fc" id="L517">        return Optional.empty();</span>
       }
-<span class="fc" id="L493">    }</span>
-<span class="fc bfc" id="L494" title="All 2 branches covered.">    if (!created) {</span>
-<span class="fc" id="L495">      setRepositoryVisibility(course, newRepoName, isPrivate, token);</span>
+<span class="fc" id="L519">    }</span>
+<span class="fc bfc" id="L520" title="All 2 branches covered.">    if (!created) {</span>
+<span class="fc" id="L521">      setRepositoryVisibility(course, newRepoName, isPrivate, token);</span>
     }
     try {
-<span class="fc" id="L498">      Map&lt;String, Object&gt; provisionBody = new HashMap&lt;&gt;();</span>
-<span class="fc" id="L499">      provisionBody.put(&quot;permission&quot;, permissions.getApiName());</span>
-<span class="fc" id="L500">      String provisionAsJson = mapper.writeValueAsString(provisionBody);</span>
+<span class="fc" id="L524">      Map&lt;String, Object&gt; provisionBody = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L525">      provisionBody.put(&quot;permission&quot;, permissions.getApiName());</span>
+<span class="fc" id="L526">      String provisionAsJson = mapper.writeValueAsString(provisionBody);</span>
 
-<span class="fc" id="L502">      HttpEntity&lt;String&gt; provisionEntity = new HttpEntity&lt;&gt;(provisionAsJson, existenceHeaders);</span>
-<span class="fc" id="L503">      restTemplate.exchange(provisionEndpoint, HttpMethod.PUT, provisionEntity, String.class);</span>
-<span class="fc" id="L504">    } catch (HttpClientErrorException ignored) {</span>
+<span class="fc" id="L528">      HttpEntity&lt;String&gt; provisionEntity = new HttpEntity&lt;&gt;(provisionAsJson, existenceHeaders);</span>
+<span class="fc" id="L529">      restTemplate.exchange(provisionEndpoint, HttpMethod.PUT, provisionEntity, String.class);</span>
+<span class="fc" id="L530">    } catch (HttpClientErrorException ignored) {</span>
       // silently ignore if provisioning fails (same as before)
-<span class="fc" id="L506">    }</span>
-<span class="fc" id="L507">    return Optional.of(new RepositoryCreationResult(newRepoName, created));</span>
+<span class="fc" id="L532">    }</span>
+<span class="fc" id="L533">    return Optional.of(new RepositoryCreationResult(newRepoName, created));</span>
   }
 
   private String getOrFetchTeamSlug(Course course, Team team, Integer orgId)
       throws JsonProcessingException, NoSuchAlgorithmException, InvalidKeySpecException {
-<span class="fc bfc" id="L512" title="All 4 branches covered.">    if (team.getGithubTeamSlug() != null &amp;&amp; !team.getGithubTeamSlug().isBlank()) {</span>
-<span class="fc" id="L513">      return team.getGithubTeamSlug();</span>
+<span class="fc bfc" id="L538" title="All 4 branches covered.">    if (team.getGithubTeamSlug() != null &amp;&amp; !team.getGithubTeamSlug().isBlank()) {</span>
+<span class="fc" id="L539">      return team.getGithubTeamSlug();</span>
     }
 
-<span class="fc bfc" id="L516" title="All 2 branches covered.">    if (team.getGithubTeamId() == null) {</span>
-<span class="fc" id="L517">      throw new IllegalStateException(</span>
+<span class="fc bfc" id="L542" title="All 2 branches covered.">    if (team.getGithubTeamId() == null) {</span>
+<span class="fc" id="L543">      throw new IllegalStateException(</span>
           &quot;Cannot create team repository without a GitHub team ID for team '&quot;
-<span class="fc" id="L519">              + team.getName()</span>
+<span class="fc" id="L545">              + team.getName()</span>
               + &quot;'&quot;);
     }
 
-<span class="fc" id="L523">    GithubTeamService.GithubTeamInfo teamInfo =</span>
-<span class="fc" id="L524">        githubTeamService.getTeamInfoById(orgId, team.getGithubTeamId(), course);</span>
+<span class="fc" id="L549">    GithubTeamService.GithubTeamInfo teamInfo =</span>
+<span class="fc" id="L550">        githubTeamService.getTeamInfoById(orgId, team.getGithubTeamId(), course);</span>
 
-<span class="fc bfc" id="L526" title="All 6 branches covered.">    if (teamInfo == null || teamInfo.slug() == null || teamInfo.slug().isBlank()) {</span>
-<span class="fc" id="L527">      throw new IllegalStateException(</span>
-<span class="fc" id="L528">          &quot;Cannot determine GitHub team slug for team '&quot; + team.getName() + &quot;'&quot;);</span>
+<span class="fc bfc" id="L552" title="All 6 branches covered.">    if (teamInfo == null || teamInfo.slug() == null || teamInfo.slug().isBlank()) {</span>
+<span class="fc" id="L553">      throw new IllegalStateException(</span>
+<span class="fc" id="L554">          &quot;Cannot determine GitHub team slug for team '&quot; + team.getName() + &quot;'&quot;);</span>
     }
 
-<span class="fc" id="L531">    team.setGithubTeamSlug(teamInfo.slug());</span>
-<span class="fc" id="L532">    teamRepository.save(team);</span>
-<span class="fc" id="L533">    return teamInfo.slug();</span>
+<span class="fc" id="L557">    team.setGithubTeamSlug(teamInfo.slug());</span>
+<span class="fc" id="L558">    teamRepository.save(team);</span>
+<span class="fc" id="L559">    return teamInfo.slug();</span>
   }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

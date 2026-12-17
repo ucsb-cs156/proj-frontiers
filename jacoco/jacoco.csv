@@ -42,7 +42,7 @@ frontiers,edu.ucsb.cs156.frontiers.services,TeamProjectGithubService.TeamRepoAcc
 frontiers,edu.ucsb.cs156.frontiers.services,SystemInfoService,0,3,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.services,SlackService,0,629,0,38,0,148,0,40,0,21
 frontiers,edu.ucsb.cs156.frontiers.services,StudentDropService,0,83,0,6,0,24,0,8,0,5
-frontiers,edu.ucsb.cs156.frontiers.services,RepositoryService,0,834,0,44,0,190,0,36,0,14
+frontiers,edu.ucsb.cs156.frontiers.services,RepositoryService,0,863,0,48,0,196,0,39,0,15
 frontiers,edu.ucsb.cs156.frontiers.services,ApiKeyService.IssuedCourseApiKey,0,18,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.services,OrganizationMemberService,0,475,0,20,0,107,0,23,0,13
 frontiers,edu.ucsb.cs156.frontiers.services,TeamProjectStatsService.RepoStats,0,35,0,0,0,2,0,2,0,2
@@ -117,7 +117,7 @@ frontiers,edu.ucsb.cs156.frontiers.controllers,TeamProjectsController,0,1052,0,5
 frontiers,edu.ucsb.cs156.frontiers.controllers,JobsController,0,254,0,4,0,69,0,18,0,16
 frontiers,edu.ucsb.cs156.frontiers.controllers,CoursesController.StaffCoursesDTO,0,27,0,0,0,1,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.controllers,DokkuAccountTranslationsController,0,161,0,4,0,37,0,13,0,11
-frontiers,edu.ucsb.cs156.frontiers.controllers,AssignmentsController,0,350,0,28,0,89,0,30,0,16
+frontiers,edu.ucsb.cs156.frontiers.controllers,AssignmentsController,0,362,0,30,0,92,0,31,0,16
 frontiers,edu.ucsb.cs156.frontiers.controllers,TeamsController.TeamMemberStatus,0,21,0,0,0,4,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.controllers,RosterStudentsController,0,703,0,82,0,179,0,65,0,24
 frontiers,edu.ucsb.cs156.frontiers.controllers,DokkuTeamHostsController.TeamHostUpdate,0,9,0,0,0,1,0,1,0,1
@@ -143,7 +143,7 @@ frontiers,edu.ucsb.cs156.frontiers.jobs,CreateStudentOrStaffRepositoriesJob,0,29
 frontiers,edu.ucsb.cs156.frontiers.jobs,DeleteTeamMemberFromGithubJob,0,90,0,8,0,26,0,7,0,3
 frontiers,edu.ucsb.cs156.frontiers.jobs,CreateTeamsFromCATMEJob,0,297,0,26,0,59,0,18,0,5
 frontiers,edu.ucsb.cs156.frontiers.jobs,StaffTeamGithubSync,0,84,0,10,0,24,0,6,0,1
-frontiers,edu.ucsb.cs156.frontiers.jobs,CreateTeamRepositoriesJob,0,300,0,32,0,73,0,21,0,5
+frontiers,edu.ucsb.cs156.frontiers.jobs,CreateTeamRepositoriesJob,0,310,0,34,0,76,0,22,0,5
 frontiers,edu.ucsb.cs156.frontiers.jobs,SetupPrivateSlackChannelsJob.StudentChannel,0,6,0,0,0,2,0,1,0,1
 frontiers,edu.ucsb.cs156.frontiers.jobs,PushTeamsToGithubJob,0,297,0,26,0,79,0,16,0,3
 frontiers,edu.ucsb.cs156.frontiers.jobs,MembershipAuditJob,0,253,0,30,0,65,0,22,0,7

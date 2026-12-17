@@ -91,6 +91,8 @@ import org.springframework.web.bind.annotation.RestController;
    * @param createReposFor INDIVIDUAL only: whom to create repositories for
    * @param teamRegex TEAM only: only teams whose names match get a repository
    * @param requireSignedCommit whether the repositories must require signed commits (default false)
+   * @param exemptAdminsFromSignedCommits TEAM only: whether admins of the GitHub organization are
+   *     exempt from the signed commits requirement (default false)
    * @param restrictPrsToContributors TEAM only: whether pull requests are restricted to users with
    *     Write access (default false)
    * @return the created assignment, with the id of the job as its last job id, and that job
@@ -109,12 +111,14 @@ import org.springframework.web.bind.annotation.RestController;
       @Parameter(name = &quot;teamRegex&quot;) @RequestParam(required = false) String teamRegex,
       @Parameter(name = &quot;requireSignedCommit&quot;) @RequestParam(required = false)
           Boolean requireSignedCommit,
+      @Parameter(name = &quot;exemptAdminsFromSignedCommits&quot;) @RequestParam(required = false)
+          Boolean exemptAdminsFromSignedCommits,
       @Parameter(name = &quot;restrictPrsToContributors&quot;) @RequestParam(required = false)
           Boolean restrictPrsToContributors)
       throws EntityNotFoundException {
-<span class="fc" id="L115">    Course course = ensureCourseExists(courseId);</span>
-<span class="fc" id="L116">    Assignment assignment = Assignment.builder().course(course).asnType(asnType).build();</span>
-<span class="fc" id="L117">    applyFields(</span>
+<span class="fc" id="L119">    Course course = ensureCourseExists(courseId);</span>
+<span class="fc" id="L120">    Assignment assignment = Assignment.builder().course(course).asnType(asnType).build();</span>
+<span class="fc" id="L121">    applyFields(</span>
         assignment,
         repoPrefix,
         visibility,
@@ -122,10 +126,11 @@ import org.springframework.web.bind.annotation.RestController;
         createReposFor,
         teamRegex,
         requireSignedCommit,
+        exemptAdminsFromSignedCommits,
         restrictPrsToContributors);
-<span class="fc" id="L126">    requireLinkedOrganization(course);</span>
+<span class="fc" id="L131">    requireLinkedOrganization(course);</span>
 
-<span class="fc" id="L128">    return launchAndSave(course, assignment);</span>
+<span class="fc" id="L133">    return launchAndSave(course, assignment);</span>
   }
 
   /**
@@ -143,6 +148,9 @@ import org.springframework.web.bind.annotation.RestController;
    * @param teamRegex TEAM only: only teams whose names match get a repository
    * @param requireSignedCommit whether the repositories must require signed commits; if it is not
    *     given the assignment keeps its setting
+   * @param exemptAdminsFromSignedCommits TEAM only: whether admins of the GitHub organization are
+   *     exempt from the signed commits requirement; if it is not given the assignment keeps its
+   *     setting
    * @param restrictPrsToContributors TEAM only: whether pull requests are restricted to users with
    *     Write access; if it is not given the assignment keeps its setting
    * @return the updated assignment, with the id of the job as its last job id, and that job
@@ -161,12 +169,14 @@ import org.springframework.web.bind.annotation.RestController;
       @Parameter(name = &quot;teamRegex&quot;) @RequestParam(required = false) String teamRegex,
       @Parameter(name = &quot;requireSignedCommit&quot;) @RequestParam(required = false)
           Boolean requireSignedCommit,
+      @Parameter(name = &quot;exemptAdminsFromSignedCommits&quot;) @RequestParam(required = false)
+          Boolean exemptAdminsFromSignedCommits,
       @Parameter(name = &quot;restrictPrsToContributors&quot;) @RequestParam(required = false)
           Boolean restrictPrsToContributors)
       throws EntityNotFoundException {
-<span class="fc" id="L167">    Course course = ensureCourseExists(courseId);</span>
-<span class="fc" id="L168">    Assignment assignment = findAssignmentInCourse(courseId, assignmentId);</span>
-<span class="fc" id="L169">    applyFields(</span>
+<span class="fc" id="L177">    Course course = ensureCourseExists(courseId);</span>
+<span class="fc" id="L178">    Assignment assignment = findAssignmentInCourse(courseId, assignmentId);</span>
+<span class="fc" id="L179">    applyFields(</span>
         assignment,
         repoPrefix,
         visibility,
@@ -174,10 +184,11 @@ import org.springframework.web.bind.annotation.RestController;
         createReposFor,
         teamRegex,
         requireSignedCommit,
+        exemptAdminsFromSignedCommits,
         restrictPrsToContributors);
-<span class="fc" id="L178">    requireLinkedOrganization(course);</span>
+<span class="fc" id="L189">    requireLinkedOrganization(course);</span>
 
-<span class="fc" id="L180">    return launchAndSave(course, assignment);</span>
+<span class="fc" id="L191">    return launchAndSave(course, assignment);</span>
   }
 
   /**
@@ -196,11 +207,11 @@ import org.springframework.web.bind.annotation.RestController;
       @Parameter(name = &quot;courseId&quot;) @RequestParam Long courseId,
       @Parameter(name = &quot;assignmentId&quot;) @RequestParam Long assignmentId)
       throws EntityNotFoundException {
-<span class="fc" id="L199">    Course course = ensureCourseExists(courseId);</span>
-<span class="fc" id="L200">    Assignment assignment = findAssignmentInCourse(courseId, assignmentId);</span>
-<span class="fc" id="L201">    requireLinkedOrganization(course);</span>
+<span class="fc" id="L210">    Course course = ensureCourseExists(courseId);</span>
+<span class="fc" id="L211">    Assignment assignment = findAssignmentInCourse(courseId, assignmentId);</span>
+<span class="fc" id="L212">    requireLinkedOrganization(course);</span>
 
-<span class="fc" id="L203">    return launchAndSave(course, assignment);</span>
+<span class="fc" id="L214">    return launchAndSave(course, assignment);</span>
   }
 
   @Operation(summary = &quot;Delete an assignment&quot;)
@@ -209,26 +220,26 @@ import org.springframework.web.bind.annotation.RestController;
   public Object deleteAssignment(
       @Parameter(name = &quot;id&quot;) @PathVariable Long id,
       @Parameter(name = &quot;courseId&quot;) @RequestParam Long courseId) {
-<span class="fc" id="L212">    ensureCourseExists(courseId);</span>
-<span class="fc" id="L213">    Assignment assignment = findAssignmentInCourse(courseId, id);</span>
+<span class="fc" id="L223">    ensureCourseExists(courseId);</span>
+<span class="fc" id="L224">    Assignment assignment = findAssignmentInCourse(courseId, id);</span>
 
-<span class="fc" id="L215">    assignmentRepository.delete(assignment);</span>
+<span class="fc" id="L226">    assignmentRepository.delete(assignment);</span>
 
-<span class="fc" id="L217">    return genericMessage(String.format(&quot;Assignment with id %s deleted&quot;, id));</span>
+<span class="fc" id="L228">    return genericMessage(String.format(&quot;Assignment with id %s deleted&quot;, id));</span>
   }
 
   private Course ensureCourseExists(Long courseId) {
-<span class="fc" id="L221">    return courseRepository</span>
-<span class="fc" id="L222">        .findById(courseId)</span>
-<span class="fc" id="L223">        .orElseThrow(() -&gt; new EntityNotFoundException(Course.class, courseId));</span>
+<span class="fc" id="L232">    return courseRepository</span>
+<span class="fc" id="L233">        .findById(courseId)</span>
+<span class="fc" id="L234">        .orElseThrow(() -&gt; new EntityNotFoundException(Course.class, courseId));</span>
   }
 
   /** Finds an assignment, which must belong to the given course. */
   private Assignment findAssignmentInCourse(Long courseId, Long assignmentId) {
-<span class="fc" id="L228">    return assignmentRepository</span>
-<span class="fc" id="L229">        .findById(assignmentId)</span>
-<span class="fc" id="L230">        .filter(a -&gt; a.getCourse().getId().equals(courseId))</span>
-<span class="fc" id="L231">        .orElseThrow(() -&gt; new EntityNotFoundException(Assignment.class, assignmentId));</span>
+<span class="fc" id="L239">    return assignmentRepository</span>
+<span class="fc" id="L240">        .findById(assignmentId)</span>
+<span class="fc" id="L241">        .filter(a -&gt; a.getCourse().getId().equals(courseId))</span>
+<span class="fc" id="L242">        .orElseThrow(() -&gt; new EntityNotFoundException(Assignment.class, assignmentId));</span>
   }
 
   /**
@@ -236,16 +247,16 @@ import org.springframework.web.bind.annotation.RestController;
    * of that job as its last job id.
    */
   private AssignmentWithJob launchAndSave(Course course, Assignment assignment) {
-<span class="fc" id="L239">    Job job = launchJob(course, assignment);</span>
-<span class="fc" id="L240">    assignment.setLastJobId(job.getId());</span>
-<span class="fc" id="L241">    return new AssignmentWithJob(assignmentRepository.save(assignment), job);</span>
+<span class="fc" id="L250">    Job job = launchJob(course, assignment);</span>
+<span class="fc" id="L251">    assignment.setLastJobId(job.getId());</span>
+<span class="fc" id="L252">    return new AssignmentWithJob(assignmentRepository.save(assignment), job);</span>
   }
 
   private static void requireLinkedOrganization(Course course) {
-<span class="fc bfc" id="L245" title="All 4 branches covered.">    if (course.getOrgName() == null || course.getInstallationId() == null) {</span>
-<span class="fc" id="L246">      throw new NoLinkedOrganizationException(course.getCourseName());</span>
+<span class="fc bfc" id="L256" title="All 4 branches covered.">    if (course.getOrgName() == null || course.getInstallationId() == null) {</span>
+<span class="fc" id="L257">      throw new NoLinkedOrganizationException(course.getCourseName());</span>
     }
-<span class="fc" id="L248">  }</span>
+<span class="fc" id="L259">  }</span>
 
   /**
    * Sets the editable fields of an assignment, checking the ones that depend on its type.
@@ -261,75 +272,80 @@ import org.springframework.web.bind.annotation.RestController;
       RepositoryCreationOption createReposFor,
       String teamRegex,
       Boolean requireSignedCommit,
+      Boolean exemptAdminsFromSignedCommits,
       Boolean restrictPrsToContributors) {
-<span class="fc" id="L265">    String normalizedPrefix = repoPrefix.strip();</span>
-<span class="fc bfc" id="L266" title="All 2 branches covered.">    if (normalizedPrefix.isEmpty()) {</span>
-<span class="fc" id="L267">      throw new IllegalArgumentException(&quot;repoPrefix must not be blank&quot;);</span>
+<span class="fc" id="L277">    String normalizedPrefix = repoPrefix.strip();</span>
+<span class="fc bfc" id="L278" title="All 2 branches covered.">    if (normalizedPrefix.isEmpty()) {</span>
+<span class="fc" id="L279">      throw new IllegalArgumentException(&quot;repoPrefix must not be blank&quot;);</span>
     }
-<span class="fc bfc" id="L269" title="All 4 branches covered.">    boolean hasTeamRegex = teamRegex != null &amp;&amp; !teamRegex.isBlank();</span>
+<span class="fc bfc" id="L281" title="All 4 branches covered.">    boolean hasTeamRegex = teamRegex != null &amp;&amp; !teamRegex.isBlank();</span>
 
-<span class="fc bfc" id="L271" title="All 2 branches covered.">    if (assignment.getAsnType() == AssignmentType.TEAM) {</span>
-<span class="fc bfc" id="L272" title="All 2 branches covered.">      if (createReposFor != null) {</span>
-<span class="fc" id="L273">        throw new IllegalArgumentException(</span>
+<span class="fc bfc" id="L283" title="All 2 branches covered.">    if (assignment.getAsnType() == AssignmentType.TEAM) {</span>
+<span class="fc bfc" id="L284" title="All 2 branches covered.">      if (createReposFor != null) {</span>
+<span class="fc" id="L285">        throw new IllegalArgumentException(</span>
             &quot;createReposFor is only allowed for INDIVIDUAL assignments&quot;);
       }
-<span class="fc bfc" id="L276" title="All 2 branches covered.">      String regex = hasTeamRegex ? teamRegex : DEFAULT_TEAM_REGEX;</span>
+<span class="fc bfc" id="L288" title="All 2 branches covered.">      String regex = hasTeamRegex ? teamRegex : DEFAULT_TEAM_REGEX;</span>
       try {
-<span class="fc" id="L278">        Pattern.compile(regex);</span>
-<span class="fc" id="L279">      } catch (PatternSyntaxException e) {</span>
-<span class="fc" id="L280">        throw new IllegalArgumentException(&quot;teamRegex is not a valid regular expression&quot;, e);</span>
-<span class="fc" id="L281">      }</span>
-<span class="fc" id="L282">      assignment.setCreateReposFor(null);</span>
-<span class="fc" id="L283">      assignment.setTeamRegex(regex);</span>
-<span class="fc" id="L284">    } else {</span>
-<span class="fc bfc" id="L285" title="All 2 branches covered.">      if (hasTeamRegex) {</span>
-<span class="fc" id="L286">        throw new IllegalArgumentException(&quot;teamRegex is only allowed for TEAM assignments&quot;);</span>
+<span class="fc" id="L290">        Pattern.compile(regex);</span>
+<span class="fc" id="L291">      } catch (PatternSyntaxException e) {</span>
+<span class="fc" id="L292">        throw new IllegalArgumentException(&quot;teamRegex is not a valid regular expression&quot;, e);</span>
+<span class="fc" id="L293">      }</span>
+<span class="fc" id="L294">      assignment.setCreateReposFor(null);</span>
+<span class="fc" id="L295">      assignment.setTeamRegex(regex);</span>
+<span class="fc" id="L296">    } else {</span>
+<span class="fc bfc" id="L297" title="All 2 branches covered.">      if (hasTeamRegex) {</span>
+<span class="fc" id="L298">        throw new IllegalArgumentException(&quot;teamRegex is only allowed for TEAM assignments&quot;);</span>
       }
-<span class="fc" id="L288">      assignment.setCreateReposFor(</span>
-<span class="fc bfc" id="L289" title="All 2 branches covered.">          createReposFor == null ? RepositoryCreationOption.STUDENTS_ONLY : createReposFor);</span>
-<span class="fc" id="L290">      assignment.setTeamRegex(null);</span>
+<span class="fc" id="L300">      assignment.setCreateReposFor(</span>
+<span class="fc bfc" id="L301" title="All 2 branches covered.">          createReposFor == null ? RepositoryCreationOption.STUDENTS_ONLY : createReposFor);</span>
+<span class="fc" id="L302">      assignment.setTeamRegex(null);</span>
     }
 
-<span class="fc" id="L293">    assignment.setRepoPrefix(normalizedPrefix);</span>
-<span class="fc" id="L294">    assignment.setVisibility(visibility);</span>
-<span class="fc" id="L295">    assignment.setPermission(permission);</span>
-<span class="fc bfc" id="L296" title="All 2 branches covered.">    if (requireSignedCommit != null) {</span>
-<span class="fc" id="L297">      assignment.setRequireSignedCommit(requireSignedCommit);</span>
+<span class="fc" id="L305">    assignment.setRepoPrefix(normalizedPrefix);</span>
+<span class="fc" id="L306">    assignment.setVisibility(visibility);</span>
+<span class="fc" id="L307">    assignment.setPermission(permission);</span>
+<span class="fc bfc" id="L308" title="All 2 branches covered.">    if (requireSignedCommit != null) {</span>
+<span class="fc" id="L309">      assignment.setRequireSignedCommit(requireSignedCommit);</span>
     }
-<span class="fc bfc" id="L299" title="All 2 branches covered.">    if (restrictPrsToContributors != null) {</span>
-<span class="fc" id="L300">      assignment.setRestrictPrsToContributors(restrictPrsToContributors);</span>
+<span class="fc bfc" id="L311" title="All 2 branches covered.">    if (exemptAdminsFromSignedCommits != null) {</span>
+<span class="fc" id="L312">      assignment.setExemptAdminsFromSignedCommits(exemptAdminsFromSignedCommits);</span>
     }
-<span class="fc" id="L302">  }</span>
+<span class="fc bfc" id="L314" title="All 2 branches covered.">    if (restrictPrsToContributors != null) {</span>
+<span class="fc" id="L315">      assignment.setRestrictPrsToContributors(restrictPrsToContributors);</span>
+    }
+<span class="fc" id="L317">  }</span>
 
   /** Starts the job that creates the individual or team repositories of an assignment. */
   private Job launchJob(Course course, Assignment assignment) {
-<span class="fc bfc" id="L306" title="All 2 branches covered.">    boolean isPrivate = assignment.getVisibility() == Visibility.PRIVATE;</span>
-<span class="fc" id="L307">    RepositoryPermissions permissions =</span>
-<span class="fc" id="L308">        RepositoryPermissions.valueOf(assignment.getPermission().name());</span>
-<span class="fc bfc" id="L309" title="All 2 branches covered.">    if (assignment.getAsnType() == AssignmentType.TEAM) {</span>
-<span class="fc" id="L310">      return jobService.runAsJob(</span>
-<span class="fc" id="L311">          CreateTeamRepositoriesJob.builder()</span>
-<span class="fc" id="L312">              .repositoryPrefix(assignment.getRepoPrefix())</span>
-<span class="fc" id="L313">              .isPrivate(isPrivate)</span>
-<span class="fc" id="L314">              .repositoryService(repositoryService)</span>
-<span class="fc" id="L315">              .githubTeamService(githubTeamService)</span>
-<span class="fc" id="L316">              .course(course)</span>
-<span class="fc" id="L317">              .permissions(permissions)</span>
-<span class="fc" id="L318">              .teamRegex(assignment.getTeamRegex())</span>
-<span class="fc" id="L319">              .requireSignedCommit(assignment.getRequireSignedCommit())</span>
-<span class="fc" id="L320">              .restrictPrsToContributors(assignment.getRestrictPrsToContributors())</span>
-<span class="fc" id="L321">              .build());</span>
+<span class="fc bfc" id="L321" title="All 2 branches covered.">    boolean isPrivate = assignment.getVisibility() == Visibility.PRIVATE;</span>
+<span class="fc" id="L322">    RepositoryPermissions permissions =</span>
+<span class="fc" id="L323">        RepositoryPermissions.valueOf(assignment.getPermission().name());</span>
+<span class="fc bfc" id="L324" title="All 2 branches covered.">    if (assignment.getAsnType() == AssignmentType.TEAM) {</span>
+<span class="fc" id="L325">      return jobService.runAsJob(</span>
+<span class="fc" id="L326">          CreateTeamRepositoriesJob.builder()</span>
+<span class="fc" id="L327">              .repositoryPrefix(assignment.getRepoPrefix())</span>
+<span class="fc" id="L328">              .isPrivate(isPrivate)</span>
+<span class="fc" id="L329">              .repositoryService(repositoryService)</span>
+<span class="fc" id="L330">              .githubTeamService(githubTeamService)</span>
+<span class="fc" id="L331">              .course(course)</span>
+<span class="fc" id="L332">              .permissions(permissions)</span>
+<span class="fc" id="L333">              .teamRegex(assignment.getTeamRegex())</span>
+<span class="fc" id="L334">              .requireSignedCommit(assignment.getRequireSignedCommit())</span>
+<span class="fc" id="L335">              .exemptAdminsFromSignedCommits(assignment.getExemptAdminsFromSignedCommits())</span>
+<span class="fc" id="L336">              .restrictPrsToContributors(assignment.getRestrictPrsToContributors())</span>
+<span class="fc" id="L337">              .build());</span>
     }
-<span class="fc" id="L323">    return jobService.runAsJob(</span>
-<span class="fc" id="L324">        CreateStudentOrStaffRepositoriesJob.builder()</span>
-<span class="fc" id="L325">            .repositoryPrefix(assignment.getRepoPrefix())</span>
-<span class="fc" id="L326">            .isPrivate(isPrivate)</span>
-<span class="fc" id="L327">            .repositoryService(repositoryService)</span>
-<span class="fc" id="L328">            .course(course)</span>
-<span class="fc" id="L329">            .permissions(permissions)</span>
-<span class="fc" id="L330">            .creationOption(assignment.getCreateReposFor())</span>
-<span class="fc" id="L331">            .requireSignedCommit(assignment.getRequireSignedCommit())</span>
-<span class="fc" id="L332">            .build());</span>
+<span class="fc" id="L339">    return jobService.runAsJob(</span>
+<span class="fc" id="L340">        CreateStudentOrStaffRepositoriesJob.builder()</span>
+<span class="fc" id="L341">            .repositoryPrefix(assignment.getRepoPrefix())</span>
+<span class="fc" id="L342">            .isPrivate(isPrivate)</span>
+<span class="fc" id="L343">            .repositoryService(repositoryService)</span>
+<span class="fc" id="L344">            .course(course)</span>
+<span class="fc" id="L345">            .permissions(permissions)</span>
+<span class="fc" id="L346">            .creationOption(assignment.getCreateReposFor())</span>
+<span class="fc" id="L347">            .requireSignedCommit(assignment.getRequireSignedCommit())</span>
+<span class="fc" id="L348">            .build());</span>
   }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>
