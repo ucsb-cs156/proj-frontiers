@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-DkW27tQK.js";var t;function n(){return(n=e((()=>{t={threeTeams:[{teamId:3,teamName:`s26-01`,host:`dokku-01.cs.ucsb.edu`},{teamId:4,teamName:`s26-02`,host:`dokku-02.cs.ucsb.edu`},{teamId:5,teamName:`s26-03`,host:``}]}})))()}export{n,t};
