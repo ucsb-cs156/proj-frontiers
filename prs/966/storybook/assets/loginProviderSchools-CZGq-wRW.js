@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-DkW27tQK.js";var t,n;function r(){return(r=e((()=>{t={google:[`Chico State University`,`University of California, Santa Barbara`],microsoft:[`Oregon State University`]},n=Object.entries(t).flatMap(([e,t])=>t.map(t=>({schoolName:t,provider:e})))})))()}export{t as n,n as r,r as t};
