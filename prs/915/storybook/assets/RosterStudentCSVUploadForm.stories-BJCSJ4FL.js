@@ -1,3 +1,0 @@
-import{n as e}from"./rolldown-runtime-DkW27tQK.js";import{t}from"./jsx-runtime-DeHZSEgm.js";import{n,t as r}from"./RosterStudentCSVUploadForm-YkIRscw2.js";var i,a,o,s,c;function l(){return(l=e((()=>{n(),i=t(),a={title:`components/RosterStudent/RosterStudentCSVUploadForm`,component:r},o=e=>(0,i.jsx)(r,{...e}),s=o.bind({}),s.args={submitAction:e=>{console.log(`Submit was clicked with data: `,e),window.alert(`Submit was clicked with data: `+JSON.stringify(e))}},c=[`Default`],s.parameters={...s.parameters,docs:{...s.parameters?.docs,source:{originalSource:`args => {
-  return <RosterStudentCSVUploadForm {...args} />;
-}`,...s.parameters?.docs?.source}}}})))()}l();export{s as Default,c as __namedExportsOrder,a as default};

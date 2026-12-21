@@ -1,1 +1,0 @@
-import{a as e,n as t}from"./rolldown-runtime-DkW27tQK.js";import{t as n}from"./react-Q1GcV6wX.js";import{t as r}from"./jsx-runtime-DeHZSEgm.js";import{t as i}from"./classnames-D09xBJOL.js";var a,o,s,c;function l(){return(l=t((()=>{a=e(n()),o=e(i()),s=r(),c=(e=>a.forwardRef((t,n)=>(0,s.jsx)(`div`,{...t,ref:n,className:(0,o.default)(t.className,e)})))})))()}export{l as n,c as t};

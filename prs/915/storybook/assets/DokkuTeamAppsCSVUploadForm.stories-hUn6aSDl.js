@@ -1,3 +1,0 @@
-import{n as e}from"./rolldown-runtime-DkW27tQK.js";import{t}from"./react-Q1GcV6wX.js";import{t as n}from"./jsx-runtime-DeHZSEgm.js";import{n as r,t as i}from"./DokkuTeamAppsCSVUploadForm-CxLF-hEw.js";var a,o,s,c,l;function u(){return(u=e((()=>{t(),r(),a=n(),o={title:`components/Dokku/DokkuTeamAppsCSVUploadForm`,component:i},s=e=>(0,a.jsx)(i,{...e}),c=s.bind({}),c.args={submitAction:e=>{console.log(`Submit was clicked with data: `,e),window.alert(`Submit was clicked with file: `+e.upload[0].name)}},l=[`Default`],c.parameters={...c.parameters,docs:{...c.parameters?.docs,source:{originalSource:`args => {
-  return <DokkuTeamAppsCSVUploadForm {...args} />;
-}`,...c.parameters?.docs?.source}}}})))()}u();export{c as Default,l as __namedExportsOrder,o as default};

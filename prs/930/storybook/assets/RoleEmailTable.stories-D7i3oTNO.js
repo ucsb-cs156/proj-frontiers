@@ -1,7 +1,0 @@
-import{n as e}from"./rolldown-runtime-DkW27tQK.js";import{t}from"./react-Q1GcV6wX.js";import{t as n}from"./jsx-runtime-DeHZSEgm.js";import{n as r,t as i}from"./RoleEmailTable-CQDJE2Y6.js";import{n as a,t as o}from"./roleEmailFixtures-zPDJpcKM.js";var s,c,l,u,d,f,p;function m(){return(m=e((()=>{t(),r(),o(),s=n(),c={title:`components/Users/RoleEmailTable`,component:i},l=e=>(0,s.jsx)(i,{...e}),u=l.bind({}),u.args={data:[]},d=l.bind({}),d.args={data:a.threeItems,customDeleteCallback:async e=>{window.alert(`Would invoke callback on ${e.row.original.email}`)}},f=l.bind({}),f.args={data:a.threeItemsWithIsInAdminEmailField,customDeleteCallback:async e=>{window.alert(`Would invoke callback on ${e.row.original.email}`)}},p=[`Empty`,`ThreeItems`,`ThreeItemsWithIsInAdminEmailsField`],u.parameters={...u.parameters,docs:{...u.parameters?.docs,source:{originalSource:`args => {
-  return <RoleEmailTable {...args} />;
-}`,...u.parameters?.docs?.source}}},d.parameters={...d.parameters,docs:{...d.parameters?.docs,source:{originalSource:`args => {
-  return <RoleEmailTable {...args} />;
-}`,...d.parameters?.docs?.source}}},f.parameters={...f.parameters,docs:{...f.parameters?.docs,source:{originalSource:`args => {
-  return <RoleEmailTable {...args} />;
-}`,...f.parameters?.docs?.source}}}})))()}m();export{u as Empty,d as ThreeItems,f as ThreeItemsWithIsInAdminEmailsField,p as __namedExportsOrder,c as default};

@@ -1,3 +1,0 @@
-import{n as e}from"./rolldown-runtime-DkW27tQK.js";import{t}from"./react-Q1GcV6wX.js";import{t as n}from"./jsx-runtime-DeHZSEgm.js";import{n as r,t as i}from"./CourseStaffCSVUploadForm-3GE6T9Qn.js";var a,o,s,c,l;function u(){return(u=e((()=>{t(),r(),a=n(),o={title:`components/CourseStaff/CourseStaffCSVUploadForm`,component:i},s=e=>(0,a.jsx)(i,{...e}),c=s.bind({}),c.args={submitAction:e=>{console.log(`Submit`,e)}},l=[`Default`],c.parameters={...c.parameters,docs:{...c.parameters?.docs,source:{originalSource:`args => {
-  return <CourseStaffCSVUploadForm {...args} />;
-}`,...c.parameters?.docs?.source}}}})))()}u();export{c as Default,l as __namedExportsOrder,o as default};

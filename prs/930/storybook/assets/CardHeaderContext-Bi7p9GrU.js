@@ -1,1 +1,0 @@
-import{a as e,n as t}from"./rolldown-runtime-DkW27tQK.js";import{t as n}from"./react-Q1GcV6wX.js";var r,i;function a(){return(a=t((()=>{r=e(n()),i=r.createContext(null),i.displayName=`CardHeaderContext`})))()}export{a as n,i as t};

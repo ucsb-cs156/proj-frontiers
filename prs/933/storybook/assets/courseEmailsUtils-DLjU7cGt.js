@@ -1,1 +1,0 @@
-import{n as e}from"./rolldown-runtime-DkW27tQK.js";function t(e){return`/api/courses/emails?courseId=${e}`}var n;function r(){return(r=e((()=>{n=[{value:`ONE_PER_LINE`,label:`One per line`},{value:`COMMA_SEPARATED`,label:`Comma separated`}]})))()}export{t as n,r,n as t};

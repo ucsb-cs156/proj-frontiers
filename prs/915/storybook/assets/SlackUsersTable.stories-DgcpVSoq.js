@@ -1,5 +1,0 @@
-import{n as e}from"./rolldown-runtime-DkW27tQK.js";import{t}from"./react-Q1GcV6wX.js";import{t as n}from"./jsx-runtime-DeHZSEgm.js";import{n as r,t as i}from"./slackFixtures-BDNF0e9j.js";import{n as a,t as o}from"./SlackUsersTable-3ZYnFpti.js";var s,c,l,u,d,f;function p(){return(p=e((()=>{t(),a(),i(),s=n(),c={title:`components/Slack/SlackUsersTable`,component:o},l=e=>(0,s.jsx)(o,{...e}),u=l.bind({}),u.args={users:[]},d=l.bind({}),d.args={users:r.fourUsers},f=[`Empty`,`FourUsers`],u.parameters={...u.parameters,docs:{...u.parameters?.docs,source:{originalSource:`args => {
-  return <SlackUsersTable {...args} />;
-}`,...u.parameters?.docs?.source}}},d.parameters={...d.parameters,docs:{...d.parameters?.docs,source:{originalSource:`args => {
-  return <SlackUsersTable {...args} />;
-}`,...d.parameters?.docs?.source}}}})))()}p();export{u as Empty,d as FourUsers,f as __namedExportsOrder,c as default};
