@@ -3,4 +3,4 @@ report_result: passed
 report_written: true
 report_score: 100
 ---
-{"result": "passed", "report_written": true, "score": 100, "commit": "49b6f1cd3a844135079f0cf177ffc8fbd0f8eceb", "run": "https://github.com/ucsb-cs156/proj-frontiers/actions/runs/50874821023"}
+{"result": "passed", "report_written": true, "score": 100, "commit": "b89d5efe6fc035fcd3f1ad7b7784cff7d8aa6933", "run": "https://github.com/ucsb-cs156/proj-frontiers/actions/runs/50874821023"}
