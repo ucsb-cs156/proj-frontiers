@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-DkW27tQK.js";var t;function n(){return(n=e((()=>{t={oneTranslation:[{email:`cgaucho@ucsb.edu`,username:`chrisgaucho`}],threeTranslations:[{email:`cgaucho@ucsb.edu`,username:`chrisgaucho`},{email:`ldelplaya@ucsb.edu`,username:`lauren`},{email:`phtcon@ucsb.edu`,username:`pconrad`}]}})))()}export{n,t};
